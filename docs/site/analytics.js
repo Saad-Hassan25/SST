@@ -1,14 +1,18 @@
-/* Google Tag Manager for every public Prompter page.
-   GA4 (and any other tags) are configured inside the container in Tag Manager.
-   To switch containers, change the ID below; set it to '' to load nothing. */
+/* Google Analytics 4 for every public Prompter page.
+   The Measurement ID below comes from GA4 (Admin > Data streams). Set it to ''
+   to load nothing. */
 (function () {
-  const GTM_ID = 'GTM-TL2M64VM';
+  const GA_MEASUREMENT_ID = 'G-QXK5FYFLHM';
 
-  if (!GTM_ID || !/^GTM-[A-Z0-9]+$/i.test(GTM_ID)) return;
+  if (!GA_MEASUREMENT_ID || !/^G-[A-Z0-9]+$/i.test(GA_MEASUREMENT_ID)) return;
   window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag('js', new Date());
+  // Result links carry private job IDs in the query string (?job=, ?media_job=),
+  // so only the page path is reported.
+  window.gtag('config', GA_MEASUREMENT_ID, { page_location: location.origin + location.pathname });
   const script = document.createElement('script');
   script.async = true;
-  script.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(GTM_ID);
+  script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_MEASUREMENT_ID);
   document.head.appendChild(script);
 })();
