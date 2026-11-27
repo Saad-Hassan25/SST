@@ -1,0 +1,78 @@
+<h1>What speaker diarization is and when it helps</h1>
+<p class="meta">By Saad, NeuralForge. Updated {{UPDATED}}.</p>
+<p class="lede">A plain transcript tells you what was said. Speaker diarization adds who said it, by splitting the recording into turns and labelling each one Speaker 1, Speaker 2 and so on. This guide explains how that works, what the labels can and cannot tell you, and when it is worth turning on.</p>
+<div class="prose">
+
+<h2>The short definition</h2>
+<p>Speaker diarization answers the question "who spoke when?". It does not recognise people. It listens for changes in voice, groups the parts of the recording that sound like the same person, and gives each group a number. The output is a transcript where every turn starts with a label:</p>
+<pre><code>Speaker 1: Thanks for making time today. Could you start by describing your role?
+
+Speaker 2: Sure. I look after the support team, so most of my day is spent on escalations.
+
+Speaker 1: How many people are on the team right now?</code></pre>
+<p>That is the format Prompter produces. The numbers are arbitrary: Speaker 1 is simply whichever voice the system grouped first. In a different recording, Speaker 1 may be someone else entirely.</p>
+
+<h2>How diarization works, in plain terms</h2>
+<p>Most diarization systems, including the one Prompter uses, follow three stages:</p>
+<ol>
+<li><strong>Segmentation.</strong> The audio is cut into short stretches of speech, separated from silence, and points where the speaker seems to change are marked.</li>
+<li><strong>Voice fingerprints.</strong> For each stretch, a model produces a compact numerical description of the voice, often called a speaker embedding. Two stretches spoken by the same person should have similar descriptions.</li>
+<li><strong>Clustering.</strong> The descriptions are grouped so that similar voices end up together. Each group becomes one speaker label.</li>
+</ol>
+<p>The transcript and the speaker turns are then lined up: each transcribed segment is assigned to the speaker whose turn overlaps it the most, and consecutive segments from the same speaker are merged into one turn.</p>
+<p>The clustering step is why the number of speakers matters. If the system knows there are exactly three voices, it only has to decide which group each stretch belongs to. If it has to guess the count as well, it can split one person into two labels or merge two similar voices into one.</p>
+
+<h2>How to get speaker labels in Prompter</h2>
+<p>Speaker labelling is part of the link-based transcription on the <a href="/download.html">media downloader</a> page. Choose <strong>Create transcript</strong>, paste a link to a recording you own or have permission to use (for example, a direct link to a file in your own cloud storage), tick <strong>Label speakers</strong>, and enter how many people speak in the recording. The count can be from 1 to 20.</p>
+<p>The job returns four files:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>File</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>name.txt</code></td><td>The plain transcript, without labels</td></tr>
+<tr><td><code>name.srt</code></td><td>Timed subtitles, without labels</td></tr>
+<tr><td><code>name.diarized.txt</code></td><td>The transcript split into turns, each starting with <code>Speaker N:</code></td></tr>
+<tr><td><code>name.diarized.srt</code></td><td>Timed subtitles where each cue starts with its speaker label</td></tr>
+</tbody></table></div>
+<p>The plain transcript is written before diarization starts, so if speaker labelling fails for any reason you still get the transcript. Expect a labelled job to take roughly twice as long as a plain one, because the recording is analysed again for voices after it has been transcribed.</p>
+<p>Two practical notes. First, files produced on the downloader page are published as temporary public download links for about three days, so do not use it for confidential recordings. Second, the upload-based transcriber in the main <a href="/">workspace</a> does not add speaker labels; if you need labels for a private file, you can add them by hand while reviewing, as described below.</p>
+
+<h2>When speaker labels help</h2>
+<ul>
+<li><strong>Interviews.</strong> Separating questions from answers makes a transcript far easier to quote correctly and to turn into an article.</li>
+<li><strong>Meetings.</strong> Knowing who proposed something or agreed to an action is often the whole point of the notes. The Meeting and podcast notes tool on the <a href="/tools/">AI tools</a> page can use speaker labels when it extracts action items.</li>
+<li><strong>Podcasts and panels.</strong> Labelled transcripts make show notes, quotes and clip selection quicker, because you can scan for one guest's contributions.</li>
+<li><strong>Research and qualitative analysis.</strong> Coding interview data usually requires separating the interviewer from the participant.</li>
+</ul>
+
+<h2>When labels are not worth it</h2>
+<ul>
+<li><strong>One speaker.</strong> A lecture, a voice-over or a solo video gains nothing from labels, and the extra processing time is wasted.</li>
+<li><strong>Heavy crosstalk.</strong> Overlapping speech is the weak spot of every clustering-based system. When people talk over each other, the turn boundaries smear and words can be credited to the wrong person.</li>
+<li><strong>Subtitles for viewers.</strong> On screen, a "Speaker 2:" prefix on every line is clutter. For published subtitles it is usually better to use the unlabelled SRT and, where needed, mark a change of speaker with a dash or a name only when it is not obvious from the picture.</li>
+<li><strong>Very similar voices.</strong> Two people of similar age and accent, recorded on the same microphone, can be hard to tell apart. Check these recordings closely.</li>
+</ul>
+
+<h2>Getting better results</h2>
+<ol>
+<li><strong>Give the exact speaker count.</strong> An accurate count is the single most effective setting. Count anyone who speaks more than a word or two.</li>
+<li><strong>Use the cleanest recording.</strong> Background music, echo and noise blur voice differences. If you recorded each person on a separate microphone, a mix where each voice is clear works best.</li>
+<li><strong>Avoid long overlaps</strong> when you record. In interviews, a short pause before answering helps both transcription and diarization.</li>
+<li><strong>Expect short interjections to be wrong.</strong> A quick "yes" or "right" from the listener is often merged into the main speaker's turn.</li>
+</ol>
+
+<h2>Turning numbers into names</h2>
+<p>Diarization never knows who anyone is, so the last step is yours. Open <code>name.diarized.txt</code> or <code>name.diarized.srt</code> in any text editor, read the first few turns to work out who each number is, then use find and replace to change <code>Speaker 1:</code> to the person's name. Replace the full label including the colon, so that "Speaker 1:" does not also match "Speaker 10:" in recordings with ten or more voices.</p>
+<p>If you plan to translate the transcript, translate first and rename afterwards. Prompter's translation keeps <code>Speaker N:</code> labels exactly as they are at the start of each cue, so one find and replace still works on the translated file.</p>
+<p>Labels you add by hand follow the same pattern: type <code>Speaker 1:</code> or a name followed by a colon at the start of a cue while reviewing a workspace transcript. Consistent labels make later steps, like extracting action items, more reliable.</p>
+
+<h2>Checking a labelled transcript</h2>
+<p>Before you rely on the labels, spot-check them:</p>
+<ul>
+<li>Read the first two minutes and confirm each label matches the voice you hear.</li>
+<li>Look at every place where the label changes in the middle of a sentence. These are the most likely errors.</li>
+<li>Search for very short turns, such as a single word with its own label, and decide whether they belong to the previous speaker.</li>
+<li>Check that the number of distinct labels matches the number of people you entered.</li>
+</ul>
+<p>Speaker diarization saves the slowest part of transcribing a conversation by hand, which is working out who said what. Treated as a draft and checked in the places where it tends to go wrong, it turns a wall of text into a transcript you can quote with confidence. For the full workflow around recording and reviewing conversations, read <a href="/guides/transcribe-interviews-and-meetings/">how to transcribe interviews and meetings you recorded</a>.</p>
+</div>
+<div class="cta-row"><a class="button primary" href="/">Open the workspace</a><a class="button secondary" href="/guides/">More guides</a></div>

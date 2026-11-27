@@ -1,0 +1,103 @@
+<h1>Privacy Policy</h1>
+<p class="meta">Last updated: {{UPDATED}}</p>
+<p class="lede">This policy explains what happens to your information when you use Prompter at prompter.neuralforge.tech, a free AI media workspace run by Saad at NeuralForge. It covers each tool separately, because each one sends different data to different places.</p>
+<div class="prose">
+<div class="callout calm">
+<p><strong>The short version.</strong> You do not need an account. Previews, editing and in-browser video rendering stay on your device. For transcription, only the audio track is sent to our relay and on to a third-party AI provider; text, images and sampled video frames are sent the same way for translation and the AI tools. Results are deleted automatically, after 24 hours for the AI tools and three days for transcription jobs. Files produced by the media downloader and by captioned exports of video links are published as temporary public download links. The site uses Google AdSense and Google Analytics, which use cookies.</p>
+</div>
+
+<h2>1. Who is responsible</h2>
+<p>Prompter is operated by Saad, trading as NeuralForge (<a href="https://neuralforge.tech">neuralforge.tech</a>). For any privacy question or request, email <a href="mailto:contact@neuralforge.tech">contact@neuralforge.tech</a>.</p>
+
+<h2>2. What stays in your browser</h2>
+<ul>
+<li><strong>Media previews.</strong> When you choose a video or audio file, it plays from your device. Choosing a file does not upload it.</li>
+<li><strong>Audio extraction.</strong> Before transcription, your browser decodes the file and converts the sound to a mono 16 kHz audio track. The video picture is not sent anywhere for transcription.</li>
+<li><strong>Captioned video from an uploaded file.</strong> Burning subtitles into an uploaded video happens in your browser. The first export downloads a video processing engine (about 31 MB) from the jsDelivr content delivery network and subtitle fonts from the open-source Noto font repositories on GitHub. These downloads do not contain your media, but like any web request they reveal your IP address to the server that delivers them.</li>
+<li><strong>Drafts.</strong> Your transcript, translation and settings are saved in your browser's session storage so a refresh does not lose your work. Session storage is cleared when you close the tab, and you can clear it at any time with "Clear saved draft".</li>
+</ul>
+
+<h2>3. Transcription of uploaded recordings</h2>
+<p>When you transcribe, the extracted audio is sent in short chunks to our relay service, which runs on Cloudflare Workers. The relay forwards the audio to a third-party AI provider that performs speech recognition and returns the text and timing. Translation requests made from the workspace send the transcript text the same way.</p>
+<p>Most transcriptions on the website run as <strong>background jobs</strong>:</p>
+<ul>
+<li>The audio chunks are held temporarily in the relay's storage on Cloudflare until the whole recording has been uploaded and processed.</li>
+<li>An automated job running on GitHub Actions (GitHub's hosted computing service) retrieves the audio, sends it to the AI provider, and, if you asked for it, has the transcript translated.</li>
+<li>The input audio is deleted as soon as the job finishes, fails or times out. Uploads that are never completed expire after 30 minutes, and jobs time out after 45 minutes.</li>
+<li>The finished transcript, SRT, VTT and any translation are stored for <strong>three days</strong> and can be opened by anyone who has the result link. The link contains a long random identifier, so keep it private if the content is private.</li>
+</ul>
+<p><strong>Email delivery.</strong> If you choose "Email me the results", your email address is stored privately with the job, is not included in public job details, and is used only to send that one result message. The message is sent from a NeuralForge email account hosted by Google (Gmail). The address is removed from the job after the send attempt.</p>
+
+<h2>4. Video links in the workspace</h2>
+<p>If you paste a video link instead of uploading a file, the link is stored privately with the job and passed to the job on GitHub Actions. That job downloads the video using an open-source download tool, extracts the audio and sends the audio to the AI provider as described above. The downloaded source file is deleted when processing ends.</p>
+<p>If you ask for a <strong>captioned video</strong> from a link (in the workspace or on the AI tools page), the finished MP4 and its SRT file are published as public download files on the GitHub release page of the project's public code repository, and are deleted automatically after about three days. Anyone with the link, or anyone browsing that repository's releases during that time, can download them. Transcript-only link jobs are not published this way; their results stay behind the private result link.</p>
+
+<h2>5. The media downloader page</h2>
+<p>The separate <a href="/download.html">media downloader</a> works differently, and you should assume what you submit there is public:</p>
+<ul>
+<li>The link you paste, your chosen quality and your options are sent to the relay and passed to a job on GitHub Actions in the project's public repository. The link may appear in that job's run logs, which GitHub shows publicly.</li>
+<li>Downloaded videos and transcripts (including speaker-labelled transcripts) are published as public files on that repository's release page and deleted automatically after about three days.</li>
+<li>Transcription and speaker labelling on this page run on the GitHub Actions job itself using open-source models; the audio is not sent to the AI provider.</li>
+<li>If you ask to be emailed, your email address is hidden from the public logs and used only to send the notification.</li>
+</ul>
+<p>Only submit links to content you own or have permission to download, and do not submit anything you need to keep private.</p>
+
+<h2>6. The AI tools</h2>
+<p>The <a href="/tools/">AI tools</a> page sends the text you paste, any image you choose, or four still frames sampled from a video you choose, through the relay to the AI provider. Each result, and its shareable result link, is kept for 24 hours. To save repeated work, identical requests may be answered from a private cache, keyed by a fingerprint of the input, for up to 24 hours.</p>
+<p>The AI provider processes inputs under its own terms and may log them. We do not use your recordings, transcripts or other inputs to train AI models, but please do not submit confidential or sensitive personal information.</p>
+
+<h2>7. Abuse prevention and security</h2>
+<ul>
+<li><strong>IP addresses.</strong> The relay uses your IP address to enforce hourly usage limits. For transcription and the AI tools it stores a one-way hash of the address for about an hour. For downloader jobs it keeps the address with a counter that expires after one hour.</li>
+<li><strong>Bot checks.</strong> The media downloader and captioned video exports use Cloudflare Turnstile to check that a request comes from a person. Turnstile processes information about your browser and device under Cloudflare's privacy policy.</li>
+<li><strong>Hosting logs.</strong> The pages are hosted on GitHub Pages and the relay on Cloudflare. Like any host, they process your IP address and basic request details to deliver pages and protect against attacks.</li>
+</ul>
+
+<h2>8. Advertising (Google AdSense)</h2>
+<p>We use Google AdSense to show ads on Prompter's content pages and workspace. Ads are not shown on the media downloader page.</p>
+<p>Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visits to this site and/or other sites on the Internet.</p>
+<p>You can opt out of personalised advertising by visiting Google's <a href="https://adssettings.google.com" rel="noopener">Ads Settings</a>. You can also opt out of some third-party vendors' use of cookies for personalised advertising at <a href="https://www.aboutads.info/choices/" rel="noopener">aboutads.info</a> (or <a href="https://www.youronlinechoices.eu/" rel="noopener">youronlinechoices.eu</a> in Europe). To learn more, read <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">how Google uses information from sites or apps that use its services</a>.</p>
+<p>If you visit from the European Economic Area, the United Kingdom or Switzerland, you will be asked for consent through a Google-certified consent message before personalised ads are shown, and you can change your choice at any time from that message. If you do not consent, Google may still show non-personalised ads, which use cookies for frequency capping, aggregated reporting and fraud prevention.</p>
+
+<h2>9. Analytics (Google Analytics 4)</h2>
+<p>We use Google Analytics 4 to understand how visitors find and use the site: pages viewed, approximate location at country or city level, device and browser type, and the referring site. Google Analytics uses cookies to do this. We report only the page path, not the query string, so private result links are not sent to analytics. Google Analytics 4 does not log or store IP addresses. You can opt out with Google's <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">Analytics opt-out browser add-on</a>.</p>
+
+<h2>10. Other services your browser contacts</h2>
+<p>Pages load fonts from Google Fonts, which means your browser requests them from Google's servers. The in-browser video export loads files from jsDelivr and GitHub as described in section 2.</p>
+
+<h2>11. How long information is kept</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Information</th><th>Kept for</th></tr></thead>
+<tbody>
+<tr><td>Uploaded audio for a background job</td><td>Until the job finishes, fails or times out (unfinished uploads: 30 minutes)</td></tr>
+<tr><td>Transcription and translation results</td><td>3 days, behind a private result link</td></tr>
+<tr><td>Email address for result delivery</td><td>Until the send attempt</td></tr>
+<tr><td>AI tool results and cache</td><td>24 hours</td></tr>
+<tr><td>Captioned MP4 and SRT from video links, and downloader files</td><td>About 3 days, as public download files</td></tr>
+<tr><td>IP address or IP hash for rate limits</td><td>About 1 hour</td></tr>
+<tr><td>Drafts in your browser</td><td>Until you close the tab or clear the draft</td></tr>
+<tr><td>Emails you send us</td><td>As long as needed to answer, then deleted</td></tr>
+</tbody></table></div>
+
+<h2>12. What we do not do</h2>
+<ul>
+<li>We do not require an account or collect names or passwords to use the tools.</li>
+<li>We do not sell personal information.</li>
+<li>We do not use your media or transcripts to train AI models.</li>
+</ul>
+
+<h2>13. Where processing happens</h2>
+<p>Our service providers (GitHub, Cloudflare, Google and the AI provider) operate servers in several countries, including the United States, so your data may be processed outside the country where you live.</p>
+
+<h2>14. Your rights</h2>
+<p>Depending on where you live, you may have the right to access, correct or delete personal information about you, or to object to how it is used. Because most data is deleted automatically within three days and we do not keep accounts, many requests can be answered simply. Advertising choices can be managed through the links in section 8. For anything else, email <a href="mailto:contact@neuralforge.tech">contact@neuralforge.tech</a> and we will respond within 30 days.</p>
+
+<h2>15. Children</h2>
+<p>Prompter is not directed at children under 13, and we do not knowingly collect personal information from them.</p>
+
+<h2>16. Changes to this policy</h2>
+<p>If we add a tool that sends data somewhere new, or change how advertising or analytics work, we will update this page and the date at the top.</p>
+
+<h2>17. Contact</h2>
+<p>Questions about this policy: <a href="mailto:contact@neuralforge.tech">contact@neuralforge.tech</a> or the <a href="/contact/">contact page</a>.</p>
+</div>

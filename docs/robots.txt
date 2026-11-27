@@ -1,0 +1,5 @@
+# Prompter public site. The processing relay runs on a separate host.
+User-agent: *
+Allow: /
+
+Sitemap: https://prompter.neuralforge.tech/sitemap.xml

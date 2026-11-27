@@ -1,0 +1,75 @@
+<h1>How to transcribe interviews and meetings you recorded</h1>
+<p class="meta">By Saad, NeuralForge. Updated {{UPDATED}}.</p>
+<p class="lede">Interviews and meetings are some of the most useful recordings to transcribe and some of the hardest to get right: several voices, uneven microphones, names and jargon. This guide covers the whole job, from recording with transcription in mind to turning the finished transcript into notes.</p>
+<div class="prose">
+
+<h2>Before you record: consent and expectations</h2>
+<p>Recording a conversation is regulated in many places, and the rules differ between countries and even between states or provinces. Some require everyone's consent, others only one party's. The simple, safe practice is to tell everyone at the start that you are recording and that the recording will be transcribed by an automated service, and to record that agreement.</p>
+<p>If the meeting is confidential, check your organisation's policy before you upload anything. Prompter sends the audio to a third-party AI provider for speech recognition, and keeps results for three days behind a private link. The <a href="/privacy/">Privacy Policy</a> explains each step. For sensitive material that cannot leave your organisation, an online service is the wrong tool.</p>
+
+<h2>Recording so the transcript comes out well</h2>
+<p>A few habits make a bigger difference to accuracy than any setting:</p>
+<ul>
+<li><strong>Get the microphone close.</strong> A phone placed in the middle of a large table picks up the room more than the voices. For a two-person interview, place the recorder between you, or use a clip-on microphone for each person.</li>
+<li><strong>Reduce noise.</strong> Close windows, turn off fans and music, and avoid rooms with hard, echoing walls.</li>
+<li><strong>One voice at a time.</strong> Overlapping speech is where both transcription and speaker labelling struggle most. A moderator who keeps turns tidy pays off later.</li>
+<li><strong>Say names and terms clearly once.</strong> Ask participants to introduce themselves at the start. This helps you correct spellings later and work out which speaker label belongs to whom.</li>
+<li><strong>For online meetings, use the platform's own recording</strong> rather than recording speakers through a laptop microphone. It captures each participant's audio directly.</li>
+</ul>
+
+<h2>Long recordings: split them into parts</h2>
+<p>Background transcription jobs in Prompter accept recordings up to 20 minutes. An hour-long meeting therefore needs to be split into at least three parts. Any audio editor can do this. If you have the free FFmpeg command-line tool installed, this command cuts a file into 19-minute pieces without re-encoding:</p>
+<pre><code>ffmpeg -i meeting.m4a -f segment -segment_time 1140 -c copy part%02d.m4a</code></pre>
+<p>That produces <code>part00.m4a</code>, <code>part01.m4a</code> and so on. Transcribe each part separately.</p>
+<p>Keep in mind that each part's timestamps start again at zero. If you need timestamps that match the original recording, note each part's start time (0:00, 19:00, 38:00 and so on) and add it when you refer to a moment. For notes and quotes this is usually enough; for subtitles on a single long video, you will need a subtitle editor that can shift and join files.</p>
+
+<h2>Transcribing in the workspace</h2>
+<ol>
+<li>Open the <a href="/">workspace</a> and add the recording. Audio files such as M4A, MP3 and WAV work as well as video.</li>
+<li>Leave the transcription model on <strong>Auto</strong> and set <strong>Spoken language</strong> to the language of the conversation. For English, Auto uses a model with word-level timestamps; for other languages it uses a multilingual model with approximate segment timing.</li>
+<li>Choose how you want the results. For a long meeting, <strong>Email me the results</strong> is convenient: enter your address, start the job, and keep the tab open until the page says the job is accepted and it is safe to close. Processing then continues without your browser.</li>
+<li>If you need the transcript in another language as well, tick <strong>Also translate the transcript and subtitles</strong> and choose the target language.</li>
+</ol>
+<p>The email contains TXT, SRT and VTT files, including translated files when you asked for them, and a link to the saved result. The link works for three days, so download what you need. If email delivery fails for any reason, the result page still offers the downloads.</p>
+
+<h2>Speaker labels for conversations</h2>
+<p>The workspace transcriber produces a timed transcript without speaker labels. If you need "Speaker 1" and "Speaker 2" labels generated automatically, the link-based transcription on the media downloader page can add them when you give it the number of speakers; the <a href="/guides/speaker-diarization-explained/">speaker diarization guide</a> explains how it works and its limits. Files from that page are published as temporary public links, so it is not suitable for confidential meetings.</p>
+<p>For a two-person interview, adding labels by hand during review is often just as fast: the turns usually alternate, and you are reading every line anyway.</p>
+
+<h2>Reviewing the transcript</h2>
+<p>Plan for a review pass. Automatic transcripts of conversations are good drafts, and the errors cluster in predictable places:</p>
+<ul>
+<li><strong>Names and organisations.</strong> Search for each participant's name and any company or product names, and correct every occurrence.</li>
+<li><strong>Jargon and acronyms.</strong> Internal project names and abbreviations are often transcribed as similar-sounding common words.</li>
+<li><strong>Numbers.</strong> Check figures, dates and amounts against the audio, especially if they will appear in minutes or an article.</li>
+<li><strong>Crosstalk and quiet voices.</strong> Words spoken over someone else, or far from the microphone, may be missing.</li>
+</ul>
+<p>Use the <strong>Timed view</strong> to jump to a cue and listen to it again. Fix words directly in the SRT text, leaving the numbers and timestamps in place. Your edits are saved in the browser tab, so a refresh does not lose them; closing the tab does, so export when you finish.</p>
+<p>For direct quotes, always listen to the original audio before publishing. A transcript can be accurate word by word and still miss emphasis, sarcasm or a correction the speaker made a moment later.</p>
+
+<h2>Turning the transcript into notes</h2>
+<p>Once the transcript is right, the <a href="/tools/">AI tools</a> page can save time on the write-up. Paste the transcript or the SRT file, then:</p>
+<ul>
+<li><strong>Meeting and podcast notes</strong> extracts decisions, action items by speaker, open questions and notable quotes into structured notes you can download.</li>
+<li><strong>Summary, chapters and key moments</strong> gives you the main ideas and a list of sections. With an SRT file, chapters point to the timestamps in your transcript.</li>
+<li><strong>Search and chat</strong> lets you ask questions such as "what did we agree about the launch date?" and shows the source passages, so you can check the answer against the transcript.</li>
+</ul>
+<p>Treat these outputs as a first draft. They are generated from the transcript, so any transcription error carries through, and summaries can miss nuance or overstate agreement. Compare action items against the transcript before you send them to anyone. AI tool results are kept for 24 hours.</p>
+
+<h2>Sharing and storing the result</h2>
+<p>Decide where the transcript will live before you share it. Meeting transcripts often contain more than the minutes would: side comments, personal details, unfinished ideas. Many teams keep the full transcript in a restricted folder and circulate only the notes. Delete your downloaded copies when you no longer need them, and remember that the result link expires on its own after three days.</p>
+
+<h2>A repeatable workflow</h2>
+<ol>
+<li>Ask for consent and note it at the start of the recording.</li>
+<li>Record close to the speakers in a quiet room.</li>
+<li>Split anything longer than 20 minutes into parts.</li>
+<li>Transcribe with the correct spoken language, using email delivery for long jobs.</li>
+<li>Review names, terms, numbers and quotes against the audio.</li>
+<li>Add speaker names, by hand or from automatic labels.</li>
+<li>Generate notes or a summary, then check them against the transcript.</li>
+<li>Store the transcript securely and share only what is needed.</li>
+</ol>
+<p>Following the same steps each time makes the review faster, because you learn where your recordings tend to go wrong. If you also need subtitles for a recorded session, see <a href="/guides/make-srt-vtt-subtitles/">how to make accurate SRT and VTT subtitles</a>.</p>
+</div>
+<div class="cta-row"><a class="button primary" href="/">Open the workspace</a><a class="button secondary" href="/guides/">More guides</a></div>

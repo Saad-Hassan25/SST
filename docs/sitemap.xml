@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://prompter.neuralforge.tech/</loc><lastmod>2026-11-27</lastmod><priority>1.0</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/all-tools.html</loc><lastmod>2026-11-27</lastmod><priority>0.8</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/tools/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/about/</loc><lastmod>2026-11-27</lastmod><priority>0.5</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/contact/</loc><lastmod>2026-11-27</lastmod><priority>0.5</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/privacy/</loc><lastmod>2026-11-27</lastmod><priority>0.5</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/terms/</loc><lastmod>2026-11-27</lastmod><priority>0.5</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/guides/</loc><lastmod>2026-11-27</lastmod><priority>0.5</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/guides/make-srt-vtt-subtitles/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/guides/speaker-diarization-explained/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/guides/transcribe-interviews-and-meetings/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+  <url><loc>https://prompter.neuralforge.tech/guides/translate-subtitles/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+</urlset>

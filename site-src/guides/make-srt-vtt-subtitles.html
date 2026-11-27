@@ -1,0 +1,102 @@
+<h1>How to make accurate SRT and VTT subtitles from a recording</h1>
+<p class="meta">By Saad, NeuralForge. Updated {{UPDATED}}.</p>
+<p class="lede">Automatic transcription gets you most of the way to a subtitle file in minutes. The last stretch, checking words and timing, is what makes subtitles accurate. This guide walks through both parts in Prompter and explains what the SRT and VTT files you export actually contain.</p>
+<div class="prose">
+
+<h2>What you need before you start</h2>
+<p>You need a video or audio file that you made or have permission to use. Prompter accepts common formats such as MP4, MOV, WEBM, MKV, MP3, WAV, M4A and FLAC. On the website, a source file can be up to 250 MB, and background transcription jobs accept recordings up to 20 minutes long. If your recording is longer, split it into parts first (the <a href="/guides/transcribe-interviews-and-meetings/">interviews and meetings guide</a> shows one way to do that).</p>
+<p>Audio quality matters more than anything else you can control. Speech recorded close to the microphone, without music underneath and with one person talking at a time, produces far fewer errors than a room recording with background noise. If you have a choice of files, use the one with the cleanest voice track.</p>
+
+<h2>Step 1: Add the recording</h2>
+<p>Open the <a href="/">workspace</a> and drop your file onto the upload area, or choose it with the file picker. The preview plays in your browser. Choosing the file does not upload it; only the audio track is sent later, when you ask for a transcript.</p>
+<p>If you already have a subtitle file and only want to fix or translate it, use <strong>Import SRT / VTT</strong> instead. Imported timings are kept exactly as they are.</p>
+
+<h2>Step 2: Choose the transcription model and language</h2>
+<p>The <strong>Transcription model</strong> menu has three options:</p>
+<ul>
+<li><strong>Auto</strong> picks the English model for English and the multilingual model for everything else. This is the right choice for most people.</li>
+<li>The <strong>English</strong> option returns a timestamp for every word. Subtitle cues built from word timestamps line up closely with speech.</li>
+<li>The <strong>multilingual</strong> option handles many languages but returns text without word timestamps. Prompter then gives each segment an approximate timing of about eight seconds and tells you that the timing is approximate.</li>
+</ul>
+<p>Set <strong>Spoken language</strong> to the language actually spoken in the recording. Choosing the wrong language is one of the most common causes of a poor transcript.</p>
+<p>Then choose how you want the results. <strong>Wait here</strong> shows progress on the page. <strong>Email me the results</strong> lets you close the tab once the upload has been accepted, and sends you TXT, SRT and VTT files plus a result link that works for three days.</p>
+
+<h2>Step 3: Understand how the cues are built</h2>
+<p>When the English model returns word timings, Prompter groups the words into subtitle cues using a few simple rules. A new cue starts when:</p>
+<ul>
+<li>the current cue would grow beyond about 70 characters;</li>
+<li>the cue would last longer than 5 seconds;</li>
+<li>there is a pause of more than 0.7 seconds between words; or</li>
+<li>a word ends a sentence with a full stop, question mark or exclamation mark.</li>
+</ul>
+<p>Each cue's text is then wrapped at about 42 characters per line, which is a common convention for readable subtitles. The result appears in the editor as SRT text, for example:</p>
+<pre><code>1
+00:00:01,240 --> 00:00:04,180
+Thanks for joining us. Today we're
+looking at the new release.
+
+2
+00:00:04,900 --> 00:00:07,350
+Let's start with what changed.</code></pre>
+<p>Each block is one cue: a sequence number, a start and end time in hours, minutes, seconds and milliseconds, and one or two lines of text. A blank line separates cues.</p>
+
+<h2>Step 4: Review the words</h2>
+<p>Automatic transcripts are usually strongest on clear, common words and weakest on:</p>
+<ul>
+<li>names of people, places, products and companies;</li>
+<li>technical terms, acronyms and jargon;</li>
+<li>numbers, dates and amounts, which may be written as words or digits inconsistently;</li>
+<li>quiet speech, crosstalk and words spoken over music.</li>
+</ul>
+<p>Read through the transcript in the editor and fix these directly in the SRT text. You can edit the words freely, but keep the sequence numbers, the timing lines and the blank lines between cues intact, because the subtitle file depends on that structure. If you are unsure about a word, switch to the <strong>Timed view</strong> and click the cue to jump to that moment in the preview, then listen again.</p>
+<p>A useful habit is to search the transcript for each name or term you know appears in the recording and correct every occurrence at once. Do this before translating, so the translation starts from the corrected text.</p>
+
+<h2>Step 5: Check the timing</h2>
+<p>With the English model, timing usually needs only spot checks. Play a few sections with <strong>Show subtitles on the media preview</strong> turned on and watch whether captions appear as the words are spoken.</p>
+<p>With the multilingual model, review the timing more carefully. Approximate segments can start a little early or late, and a single cue may cover several short sentences. When a cue is clearly off, edit its timestamps in the SRT text. Keep these rules in mind:</p>
+<ul>
+<li>each cue must end after it starts;</li>
+<li>cues must stay in time order;</li>
+<li>times use the format <code>HH:MM:SS,mmm</code> in SRT, with a comma before the milliseconds.</li>
+</ul>
+<p>Prompter checks these rules when it reads your subtitles and shows an error if a cue is invalid, so a typo in a timestamp is caught before export.</p>
+
+<h2>Step 6: Export SRT, VTT or a captioned video</h2>
+<p>Open the <strong>Subtitles</strong> tab. Choose the subtitle track (the original transcript or a translation) and use the export buttons:</p>
+<ul>
+<li><strong>SRT</strong> is the most widely supported subtitle format. Use it for video editors and for uploading captions to most video platforms.</li>
+<li><strong>VTT</strong> (WebVTT) is the format web browsers use for the HTML <code>&lt;track&gt;</code> element. It starts with a <code>WEBVTT</code> header and uses a full stop before the milliseconds.</li>
+<li><strong>Transcript TXT</strong> gives you the plain text without timings, useful for reading, quoting or archiving.</li>
+</ul>
+<p>The same cue as VTT looks like this:</p>
+<pre><code>WEBVTT
+
+00:00:01.240 --> 00:00:04.180
+Thanks for joining us. Today we're
+looking at the new release.</code></pre>
+<p>If you want the captions permanently on the picture, choose a caption style (classic white with an outline, bold with a coral highlight, or minimal on a dark background) and click <strong>Export captioned video</strong>. For an uploaded video, the MP4 is rendered in your browser. The first export downloads the video engine, about 31 MB, so allow a moment. Browser rendering supports source videos up to 250 MB and subtitle files up to 40 KB.</p>
+
+<h2>Burned-in captions or a separate file?</h2>
+<p>A separate SRT or VTT file can be switched on and off by the viewer, edited later, and replaced with a translation without re-exporting the video. Burned-in captions are always visible, which suits short clips shared on platforms where viewers watch without sound, but they cannot be corrected without rendering the video again. If you are unsure, export both: keep the SRT as your editable master copy.</p>
+
+<h2>Common problems and fixes</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Problem</th><th>Likely cause</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Whole sentences missing or garbled</td><td>Music or noise over speech, or the wrong spoken language</td><td>Check the language setting; use a cleaner source file if you have one</td></tr>
+<tr><td>Captions drift from the speech</td><td>Approximate timing from the multilingual model</td><td>Adjust the affected cue times by hand and recheck in the preview</td></tr>
+<tr><td>Lines are too long to read comfortably</td><td>Manual edits made a cue longer</td><td>Split the cue into two, or use the Smart subtitles tool on the <a href="/tools/">AI tools</a> page</td></tr>
+<tr><td>"No speech was found"</td><td>Silent or nearly silent audio track</td><td>Confirm the file has audible speech and try again</td></tr>
+</tbody></table></div>
+
+<h2>A quick checklist before you publish</h2>
+<ol>
+<li>The spoken language was set correctly before transcribing.</li>
+<li>Names, terms and numbers are spelled correctly throughout.</li>
+<li>Timing was spot-checked in the preview, and fully checked if the timing was approximate.</li>
+<li>No cue has more than two lines.</li>
+<li>You exported the format your platform expects (SRT for most uploads, VTT for web players).</li>
+</ol>
+<p>Subtitles made this way are a solid first draft that becomes an accurate final file after one careful review. When you need the same subtitles in another language, continue with <a href="/guides/translate-subtitles/">how to translate subtitles without breaking the timing</a>.</p>
+</div>
+<div class="cta-row"><a class="button primary" href="/">Open the workspace</a><a class="button secondary" href="/guides/">More guides</a></div>
