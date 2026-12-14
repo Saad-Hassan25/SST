@@ -8,9 +8,11 @@
 
 import { handleAI } from "./ai.js";
 import { handleSpeech } from "./speech.js";
+import { handleCaptions } from "./caption-jobs.js";
 export { AIJob } from "./ai.js";
 export { WhisperJob } from "./whisper.js";
 export { MediaJob } from "./media-jobs.js";
+export { CaptionJob } from "./caption-jobs.js";
 
 const MODES = new Set(["download", "transcribe", "captions"]);
 const QUALITIES = new Set(["best", "1080p", "720p", "480p", "360p"]);
@@ -20,7 +22,7 @@ const GH_API = "https://api.github.com";
 function cors(env) {
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
   };
@@ -295,9 +297,10 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors(env) });
 
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith("/ai/") || pathname.startsWith("/speech/")) {
+    if (pathname.startsWith("/ai/") || pathname.startsWith("/speech/") || pathname.startsWith("/captions/")) {
       try {
-        const response = await (pathname.startsWith("/speech/") ? handleSpeech(request, env) : handleAI(request, env));
+        const response = await (pathname.startsWith("/speech/") ? handleSpeech(request, env)
+          : pathname.startsWith("/captions/") ? handleCaptions(request, env) : handleAI(request, env));
         const headers = new Headers(response.headers);
         for (const [key, value] of Object.entries(cors(env))) headers.set(key, value);
         headers.set("Cache-Control", "no-store");

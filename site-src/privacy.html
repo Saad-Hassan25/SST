@@ -3,7 +3,7 @@
 <p class="lede">This policy explains what happens to your information when you use Prompter at prompter.neuralforge.tech, a free AI media workspace run by Saad at NeuralForge. It covers each tool separately, because each one sends different data to different places.</p>
 <div class="prose">
 <div class="callout calm">
-<p><strong>The short version.</strong> You do not need an account. Previews, editing and in-browser video rendering stay on your device. For transcription, only the audio track is sent to our relay and on to a third-party AI provider; text, images and sampled video frames are sent the same way for translation and the AI tools. Results are deleted automatically, after 24 hours for the AI tools and three days for transcription jobs. Files produced by the media downloader and by captioned exports of video links are published as temporary public download links. The site uses Google AdSense and Google Analytics, which use cookies.</p>
+<p><strong>The short version.</strong> You do not need an account. Editing and in-browser video rendering in the Advanced editor stay on your device. On the "Subtitle a video" page, the video you choose is uploaded to our relay so it can be transcribed, translated and captioned on a server; it is deleted once the captioned video is ready, and the result is deleted one hour later. For transcription, only the audio track is sent to our relay and on to a third-party AI provider; text, images and sampled video frames are sent the same way for translation and the AI tools. Results are deleted automatically, after 24 hours for the AI tools and three days for transcription jobs. Files produced by the media downloader and by captioned exports of video links are published as temporary public download links. The site uses Google AdSense and Google Analytics, which use cookies.</p>
 </div>
 
 <h2>1. Who is responsible</h2>
@@ -27,6 +27,15 @@
 <li>The finished transcript, SRT, VTT and any translation are stored for <strong>three days</strong> and can be opened by anyone who has the result link. The link contains a long random identifier, so keep it private if the content is private.</li>
 </ul>
 <p><strong>Email delivery.</strong> If you choose "Email me the results", your email address is stored privately with the job, is not included in public job details, and is used only to send that one result message. The message is sent from a NeuralForge email account hosted by Google (Gmail). The address is removed from the job after the send attempt.</p>
+
+<h3>Subtitle a video</h3>
+<p>On the "Subtitle a video" page (the home page), captions are made on a server rather than in your browser:</p>
+<ul>
+<li>If you choose a file, the whole video is uploaded in pieces to private storage in our relay on Cloudflare (Durable Objects). If you paste a link, the link is stored privately with the job and the video is downloaded by a job on GitHub Actions.</li>
+<li>A job on GitHub Actions reads the video, makes a preview frame, sends the audio to the AI provider for speech recognition, sends the text for translation, and burns the subtitles into a new MP4.</li>
+<li>The original video and audio are deleted as soon as the captioned video is ready, or when the job fails, is cancelled or times out. Uploads that are never completed expire after 30 minutes.</li>
+<li>The captioned MP4, the preview frame and the subtitle files are kept for <strong>one hour</strong> after they are ready and can be opened by anyone who has the job link. The link contains a long random identifier, so keep it private if the video is private. They are then deleted.</li>
+</ul>
 
 <h2>4. Video links in the workspace</h2>
 <p>If you paste a video link instead of uploading a file, the link is stored privately with the job and passed to the job on GitHub Actions. That job downloads the video using an open-source download tool, extracts the audio and sends the audio to the AI provider as described above. The downloaded source file is deleted when processing ends.</p>
@@ -69,6 +78,8 @@
 <div class="table-wrap"><table>
 <thead><tr><th>Information</th><th>Kept for</th></tr></thead>
 <tbody>
+<tr><td>Video uploaded on the "Subtitle a video" page</td><td>Until its captioned video is ready, or the job fails or times out (unfinished uploads: 30 minutes)</td></tr>
+<tr><td>Captioned video, preview frame and subtitles from the "Subtitle a video" page</td><td>1 hour after they are ready</td></tr>
 <tr><td>Uploaded audio for a background job</td><td>Until the job finishes, fails or times out (unfinished uploads: 30 minutes)</td></tr>
 <tr><td>Transcription and translation results</td><td>3 days, behind a private result link</td></tr>
 <tr><td>Email address for result delivery</td><td>Until the send attempt</td></tr>

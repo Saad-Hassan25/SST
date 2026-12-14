@@ -35,6 +35,45 @@ def words_to_cues(words):
     return result
 
 
+SENTENCE_END = re.compile(r'[.!?;:،؟。！？]$')
+
+
+def split_segment(text, start, end, max_chars=80):
+    """Split one long timed segment into subtitle-sized cues.
+
+    Whisper returns text for a whole 8-second block with no word timing. Shown as
+    one subtitle that is an unreadable wall of text, so it is cut at word (or, for
+    scripts without spaces, character) boundaries, preferring sentence ends, and the
+    block's time is shared out by length. Timing stays approximate either way.
+    """
+    text = ' '.join((text or '').split())
+    if not text or end <= start:
+        return []
+    spaced = ' ' in text
+    limit = max_chars if spaced else max(16, max_chars * 2 // 5)
+    if len(text) <= limit:
+        return [{'start': start, 'end': end, 'text': text}]
+    pieces, current = [], ''
+    for unit in (text.split(' ') if spaced else list(text)):
+        candidate = (current + ' ' + unit) if (current and spaced) else current + unit
+        if current and len(candidate) > limit:
+            pieces.append(current)
+            current = unit
+        else:
+            current = candidate
+        if len(current) >= limit // 2 and SENTENCE_END.search(current):
+            pieces.append(current)
+            current = ''
+    if current:
+        pieces.append(current)
+    total, cursor, cues = sum(len(p) for p in pieces), start, []
+    for index, piece in enumerate(pieces):
+        finish = end if index == len(pieces) - 1 else cursor + (end - start) * len(piece) / total
+        cues.append({'start': round(cursor, 3), 'end': round(finish, 3), 'text': piece})
+        cursor = finish
+    return cues
+
+
 def timestamp(seconds, comma=False):
     ms = round(seconds * 1000); hours, ms = divmod(ms, 3600000); minutes, ms = divmod(ms, 60000); secs, ms = divmod(ms, 1000)
     return f'{hours:02}:{minutes:02}:{secs:02}{"," if comma else "."}{ms:03}'
@@ -182,7 +221,7 @@ def main():
                         if value['words']:
                             all_cues.extend({**c,'start':c['start']+offset+seconds,'end':c['end']+offset+seconds} for c in words_to_cues(value['words']))
                         else:
-                            approximate=True; all_cues.append({'start':offset+seconds,'end':offset+min(duration,seconds+8),'text':value['text'].strip()})
+                            approximate=True; all_cues.extend(split_segment(value['text'],offset+seconds,offset+min(duration,seconds+8)))
                 else:
                     boundary='PrompterMediaBoundary'
                     payload=(f'--{boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\nen-US\r\n--{boundary}\r\nContent-Disposition: form-data; name="word_time_offsets"\r\n\r\nTrue\r\n--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n').encode()+audio+f'\r\n--{boundary}--\r\n'.encode()
@@ -214,7 +253,7 @@ def main():
         if manifest:
             notification='none'
             if manifest.get('email'):
-                url='https://prompter.neuralforge.tech/?media_job='+job_id
+                url='https://prompter.neuralforge.tech/editor.html?media_job='+job_id
                 subject=('Your Prompter recording is ready: ' if success else 'Your Prompter recording needs attention: ')+manifest['name']
                 text=('Your transcript and subtitle files are attached.\n' if success else 'Your recording could not be processed. Open the result page for details and try again.\n')+'\nResult page: '+url+'\nResults are available for three days.'
                 if success and video_url:

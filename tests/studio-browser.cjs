@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
       const name = new URL(route.request().url()).pathname.split('/').at(-1);
       await route.fulfill({ path: path.resolve(__dirname, '../node_modules/@ffmpeg/core/dist/umd', name), contentType: name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
     });
-    await page.goto(base);
+    await page.goto(base+'/editor.html');
     await expect(page.locator('#transcribe')).toBeEnabled();
     await page.screenshot({ path: '.wrangler/studio-desktop.png', fullPage: true });
     await page.locator('#tab-sam').click(); await expect(page.locator('#sam-unavailable')).toBeVisible(); await expect(page.locator('#separate')).toBeDisabled();
@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
     await expect(page.locator('#tab-transcript')).toHaveAttribute('aria-selected', 'true');
     console.log('PASS local SAM is gated by backend capabilities');
     // Every chunk is acknowledged before email mode says it is safe to close.
-    await page.unroute('**/api/config');background=true;await page.goto(base);await expect(page.locator('#transcribe')).toBeEnabled();
+    await page.unroute('**/api/config');background=true;await page.goto(base+'/editor.html');await expect(page.locator('#transcribe')).toBeEnabled();
     await page.locator('#media-file').setInputFiles('.wrangler/test-media/studio.mp4');
     await page.evaluate(()=>{StudioMedia.audioSamples=async()=>new Float32Array(61*16000);});
     await page.locator('#delivery-email').check();await page.locator('#result-email').fill('invalid');await page.locator('#transcribe').click();
@@ -118,7 +118,7 @@ const server = http.createServer(async (req, res) => {
     console.log('PASS multi-chunk email queue, safe-close gating, invalid email validation, and result recovery after closing the tab');
     // Website video pages are queued server-side; edited captions are sent unchanged.
     recording=undefined;uploads=[];sealed=false;
-    await restored.goto(base+'/?source=link');await expect(restored.locator('#transcribe')).toBeEnabled();
+    await restored.goto(base+'/editor.html?source=link');await expect(restored.locator('#transcribe')).toBeEnabled();
     await expect(restored.locator('#video-link-input')).toBeVisible();await expect(restored.locator('#upload-card')).toBeHidden();
     await restored.locator('#video-url').fill('https://youtu.be/blocked');await restored.locator('#transcribe').click();
     await expect(restored.locator('#activity-message')).toContainText('YouTube is unavailable');assert.equal(recording,undefined);

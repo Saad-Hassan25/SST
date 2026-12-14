@@ -1,0 +1,48 @@
+name: Subtitle a video
+# Dispatched by the relay with only a private job ID. The video, link and settings
+# are read from the relay's private storage; none of them appear in this log.
+on:
+  repository_dispatch:
+    types: [caption-job]
+permissions:
+  contents: read
+concurrency:
+  group: caption-${{ github.event.client_payload.job_id }}
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CAPTION_JOB_ID: ${{ github.event.client_payload.job_id }}
+      WHISPER_BRIDGE_KEY: ${{ secrets.WHISPER_BRIDGE_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
+      YTDLP_PROXY: ${{ secrets.YTDLP_PROXY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install speech client and downloader
+        run: pip install nvidia-riva-client==2.28.0 yt-dlp
+      # One broken third-party apt source must not sink the job; the install must pass.
+      - name: Install FFmpeg and subtitle fonts
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update reported errors; continuing."
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-noto-core
+      - name: Configure optional download cookies
+        run: |
+          if [ -n "$YT_COOKIES_B64" ]; then
+            python - <<'PY'
+          import os, base64
+          from pathlib import Path
+          path = Path(os.environ['RUNNER_TEMP']) / 'media-cookies.txt'
+          path.write_bytes(base64.b64decode(os.environ['YT_COOKIES_B64'], validate=True))
+          path.chmod(0o600)
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write('COOKIES_FILE=' + str(path) + '\n')
+          PY
+          fi
+      - name: Transcribe, translate and add subtitles
+        run: python scripts/caption_job.py

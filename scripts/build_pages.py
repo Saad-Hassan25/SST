@@ -48,6 +48,7 @@ HAND_WRITTEN = {
     "all-tools.html": True,
     "tools/index.html": True,
     "download.html": False,
+    "editor.html": True,
 }
 
 GUIDES = [
@@ -134,9 +135,9 @@ for guide in GUIDES:
 # Public pages for the sitemap, in priority order. download.html is left out on purpose.
 SITEMAP_EXTRA = [("/", "1.0"), ("/all-tools.html", "0.8"), ("/tools/", "0.7")]
 
-NAV = [("/", "Workspace"), ("/guides/", "Guides"), ("/about/", "About"), ("/all-tools.html", "All tools")]
+NAV = [("/", "Subtitle a video"), ("/editor.html", "Advanced editor"), ("/guides/", "Guides"), ("/all-tools.html", "All tools")]
 FOOTER_LINKS = [
-    ("/", "Workspace"), ("/all-tools.html", "All tools"), ("/guides/", "Guides"), ("/about/", "About"),
+    ("/", "Subtitle a video"), ("/editor.html", "Advanced editor"), ("/all-tools.html", "All tools"), ("/guides/", "Guides"), ("/about/", "About"),
     ("/contact/", "Contact"), ("/privacy/", "Privacy Policy"), ("/terms/", "Terms"),
 ]
 
