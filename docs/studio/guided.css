@@ -90,7 +90,7 @@
 /* Preview: the stage takes the video's aspect ratio. --u is its shorter side, the
    same unit the server uses to size burned subtitles. */
 .g-preview{position:sticky;top:20px;min-width:0}
-.g-stage{--ratio:1.7778;--u:300px;position:relative;width:min(100%,calc(68vh * var(--ratio)));aspect-ratio:var(--ratio);margin:0 auto;background:#1d2b33;overflow:hidden}
+.g-stage{--ratio:1.7778;--u:300px;--s:1;--su:calc(var(--u) * var(--s));position:relative;width:min(100%,calc(68vh * var(--ratio)));aspect-ratio:var(--ratio);margin:0 auto;background:#1d2b33;overflow:hidden}
 .g-stage video,.g-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .g-empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:#c9d1d3;font-size:13px;background:repeating-linear-gradient(135deg,#22323b 0 14px,#1d2b33 14px 28px)}
 .g-empty.loading span::after{content:"";display:inline-block;width:12px;height:12px;margin-left:10px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;animation:studio-spin .8s linear infinite}
@@ -98,10 +98,10 @@
 .g-stage[data-position=top] .g-caption{bottom:auto;top:6%}
 .g-stage[data-position=middle] .g-caption{bottom:auto;top:50%;transform:translateY(-50%)}
 .g-caption span{font-family:'Noto Sans','DejaVu Sans',Arial,sans-serif;line-height:1.25;text-wrap:balance;color:#fff;paint-order:stroke fill;white-space:pre-line}
-.g-stage[data-style=classic] .g-caption span{font-size:calc(var(--u) * .060);-webkit-text-stroke:calc(var(--u) * .008) #000;text-shadow:calc(var(--u) * .0015) calc(var(--u) * .0015) 0 rgba(0,0,0,.5)}
-.g-stage[data-style=bold] .g-caption span{font-size:calc(var(--u) * .072);font-weight:700;-webkit-text-stroke:calc(var(--u) * .012) #000}
-.g-stage[data-style=boxed] .g-caption span{font-size:calc(var(--u) * .055);background:rgba(0,0,0,.62);padding:calc(var(--u) * .012);-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.g-stage[data-style=yellow] .g-caption span{font-size:calc(var(--u) * .062);font-weight:700;color:#ffe500;-webkit-text-stroke:calc(var(--u) * .009) #000;text-shadow:calc(var(--u) * .0015) calc(var(--u) * .0015) 0 rgba(0,0,0,.5)}
+.g-stage[data-style=classic] .g-caption span{font-size:calc(var(--su) * .060);-webkit-text-stroke:calc(var(--su) * .008) #000;text-shadow:calc(var(--su) * .0015) calc(var(--su) * .0015) 0 rgba(0,0,0,.5)}
+.g-stage[data-style=bold] .g-caption span{font-size:calc(var(--su) * .072);font-weight:700;-webkit-text-stroke:calc(var(--su) * .012) #000}
+.g-stage[data-style=boxed] .g-caption span{font-size:calc(var(--su) * .055);background:rgba(0,0,0,.62);padding:calc(var(--su) * .012);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.g-stage[data-style=yellow] .g-caption span{font-size:calc(var(--su) * .062);font-weight:700;color:#ffe500;-webkit-text-stroke:calc(var(--su) * .009) #000;text-shadow:calc(var(--su) * .0015) calc(var(--su) * .0015) 0 rgba(0,0,0,.5)}
 .g-preview-note{margin:10px auto 0;max-width:520px;text-align:center;font-size:12px;color:var(--muted)}
 
 .guided .explainer{margin-top:60px}
@@ -122,3 +122,9 @@
   .g-card{padding:18px}
 }
 @media(prefers-reduced-motion:reduce){.g-stages li.active::before,.g-empty.loading span::after{animation:none}}
+/* Subtitle size slider */
+.g-size{display:flex;align-items:center;gap:14px;margin-top:14px}
+.g-size label{font-size:12px;font-weight:600;flex:none}
+.g-size input[type=range]{flex:1;min-height:0;height:24px;accent-color:var(--coral-dark);padding:0;border:0;background:none}
+.g-size output{flex:none;min-width:44px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.g-size .text-button{flex:none}

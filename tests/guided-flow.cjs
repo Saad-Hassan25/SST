@@ -115,7 +115,12 @@ function ffmpeg(args) {
     await page.locator('input[name="g-position"][value="top"]').check({ force: true });
     await expect(page.locator('#g-stage')).toHaveAttribute('data-style', 'bold');
     await expect(page.locator('#g-stage')).toHaveAttribute('data-position', 'top');
-    console.log('PASS languages without auto, per-language sample subtitle, design and position preview');
+    const fontSize = () => page.locator('#g-sample').evaluate(n => parseFloat(getComputedStyle(n).fontSize));
+    const before = await fontSize();
+    await page.locator('#g-size').fill('130');
+    await expect(page.locator('#g-size-value')).toHaveText('130%');
+    assert.ok(Math.abs(await fontSize() / before - 1.3) < 0.02, 'slider scales the preview text');
+    console.log('PASS languages without auto, per-language sample subtitle, design, position and size preview');
 
     await page.locator('#g-file').setInputFiles(video);
     await expect(page.locator('#g-video')).toBeVisible();
@@ -138,9 +143,9 @@ function ffmpeg(args) {
     await expect(page.locator('#g-stages [data-stage=rendering]')).toHaveClass(/active/, { timeout: 15000 });
     await expect(page.locator('#g-message')).toContainText('Adding subtitles');
     await expect(page.locator('#g-result')).toBeVisible({ timeout: 15000 });
-    assert.deepEqual(state.created[0], { source: 'upload', size: videoSize, name: 'guided-vertical.webm', settings: { language: 'en', translate_to: 'ur', style: 'bold', position: 'top' } });
+    assert.deepEqual(state.created[0], { source: 'upload', size: videoSize, name: 'guided-vertical.webm', settings: { language: 'en', translate_to: 'ur', style: 'bold', position: 'top', size: 1.3 } });
     assert.equal([...state.chunks.values()].reduce((a, b) => a + b, 0), videoSize);
-    assert.deepEqual(state.started[0].settings, { language: 'en', translate_to: 'ur', style: 'bold', position: 'top' });
+    assert.deepEqual(state.started[0].settings, { language: 'en', translate_to: 'ur', style: 'bold', position: 'top', size: 1.3 });
     await expect(page.locator('#g-progress-title')).toHaveText('Your video is ready');
     await expect(page.locator('#g-download')).toHaveAttribute('href', `${RELAY}/jobs/${UPLOAD_ID}/video`);
     await expect(page.locator('#g-video-meta')).toContainText('guided-vertical-subtitled-ur.mp4, 4.2 MB');
@@ -179,9 +184,12 @@ function ffmpeg(args) {
     await expect(page.locator('#g-sample')).toHaveText('Voici à quoi ressembleront vos sous-titres.');
     await page.locator('input[name="g-style"][value="boxed"]').check({ force: true });
     await page.locator('input[name="g-position"][value="middle"]').check({ force: true });
+    await expect(page.locator('#g-size-value')).toHaveText('130%');  // remembered from last time
+    await page.locator('#g-size-reset').click();
+    await expect(page.locator('#g-size-value')).toHaveText('100%');
     await page.locator('#g-start').click();
     await expect(page.locator('#g-result')).toBeVisible({ timeout: 15000 });
-    assert.deepEqual(state.started[1].settings, { language: 'fr', translate_to: null, style: 'boxed', position: 'middle' });
+    assert.deepEqual(state.started[1].settings, { language: 'fr', translate_to: null, style: 'boxed', position: 'middle', size: 1 });
     await expect(page.locator('#g-video-meta')).toContainText('Timing is approximate');
     await expect(page.locator('#g-stages [data-stage=translating]')).toHaveClass(/skipped/);
     console.log('PASS video link fetch with a server preview frame, settings applied at start, no translation step');

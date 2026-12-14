@@ -46,7 +46,10 @@ async function withDispatch(fn) {
 }
 
 test('settings are validated: no automatic language, fixed designs and positions', () => {
-  assert.deepEqual(validSettings(SETTINGS), SETTINGS);
+  assert.deepEqual(validSettings(SETTINGS), { ...SETTINGS, size: 1 });
+  assert.equal(validSettings({ ...SETTINGS, size: 1.35 }).size, 1.35);
+  assert.equal(validSettings({ ...SETTINGS, size: 3 }), null);
+  assert.equal(validSettings({ ...SETTINGS, size: 'huge' }), null);
   assert.equal(validSettings({ ...SETTINGS, language: 'auto' }), null);
   assert.equal(validSettings({ ...SETTINGS, style: 'drop-shadow;evil' }), null);
   assert.equal(validSettings({ ...SETTINGS, position: 'left' }), null);
@@ -107,7 +110,7 @@ test('upload job: chunks, start, runner processing, private download and cleanup
     // Runner side.
     assert.equal((await handleCaptions(runner(`/${id}/manifest`, { key: 'nope' }), env)).status, 403);
     const manifest = await (await handleCaptions(runner(`/${id}/manifest`), env)).json();
-    assert.deepEqual(manifest.settings, SETTINGS); assert.equal(manifest.size, size); assert.equal(manifest.chunk_count, 2);
+    assert.deepEqual(manifest.settings, { ...SETTINGS, size: 1 }); assert.equal(manifest.size, size); assert.equal(manifest.chunk_count, 2);
     const chunk0 = new Uint8Array(await (await handleCaptions(runner(`/${id}/source/0`), env)).arrayBuffer());
     const chunk1 = new Uint8Array(await (await handleCaptions(runner(`/${id}/source/1`), env)).arrayBuffer());
     assert.equal(chunk0.length, CHUNK_BYTES); assert.equal(chunk0[100], 7); assert.deepEqual([...chunk1], [1, 2, 3, 4, 5]);
@@ -172,7 +175,7 @@ test('link job: dispatch at creation, preview, settings chosen later, cancel sto
     const started = await handleCaptions(browser(`/${id}/start`, { method: 'POST', body: { settings: SETTINGS }, token }), env);
     assert.equal(started.status, 202); assert.equal((await started.json()).status, 'queued');
     assert.equal(dispatched.length, 1);
-    assert.deepEqual((await (await handleCaptions(runner(`/${id}/manifest`), env)).json()).settings, SETTINGS);
+    assert.deepEqual((await (await handleCaptions(runner(`/${id}/manifest`), env)).json()).settings, { ...SETTINGS, size: 1 });
 
     assert.equal((await handleCaptions(browser(`/${id}/cancel`, { method: 'POST', body: {}, token: 'wrong' }), env)).status, 403);
     assert.equal((await (await handleCaptions(browser(`/${id}/cancel`, { method: 'POST', body: {}, token }), env)).json()).status, 'cancelled');

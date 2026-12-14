@@ -20,6 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 export const LANGUAGES = new Set('en ar ur hi es es-us fr de it pt pt-br ru zh zh-tw ja ko nl sv da fi no pl tr vi th id ms cs ro uk el hu bg hr sk sl et lv lt fa'.split(' '));
 const STYLES = new Set(['classic', 'bold', 'boxed', 'yellow']);
 const POSITIONS = new Set(['bottom', 'middle', 'top']);
+const SIZE_MIN = 0.6, SIZE_MAX = 1.6;               // multiplier on each design's default text size
 const STAGES = new Set(['fetching', 'awaiting_settings', 'transcribing', 'translating', 'rendering', 'saving']);
 const FILES = new Set(['transcript.txt', 'subtitles.srt', 'subtitles.vtt', 'translation.txt', 'translated.srt', 'translated.vtt']);
 const ACTIVE = new Set(['uploading', 'fetching', 'awaiting_settings', 'queued', 'running']);
@@ -46,8 +47,10 @@ export const captionsAvailable = env => !!(env.CAPTION_JOBS && env.AI_JOBS && en
 export function validSettings(value) {
   if (!value || typeof value !== 'object') return null;
   const language = String(value.language || ''), target = value.translate_to ? String(value.translate_to) : null;
+  const size = value.size === undefined || value.size === null ? 1 : Number(value.size);
   if (!LANGUAGES.has(language) || (target && !LANGUAGES.has(target)) || !STYLES.has(value.style) || !POSITIONS.has(value.position)) return null;
-  return { language, translate_to: target && target !== language ? target : null, style: value.style, position: value.position };
+  if (!Number.isFinite(size) || size < SIZE_MIN || size > SIZE_MAX) return null;
+  return { language, translate_to: target && target !== language ? target : null, style: value.style, position: value.position, size: Math.round(size * 100) / 100 };
 }
 
 async function jsonBody(request, limit = 8000) {

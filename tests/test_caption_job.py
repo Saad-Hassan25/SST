@@ -63,6 +63,17 @@ class Rendering(unittest.TestCase):
         self.assertEqual(style(boxed)[15], '3')
         self.assertEqual(style(boxed)[21], '0')
 
+    def test_size_slider_scales_text_and_outline(self):
+        cues = [{'start': 0, 'end': 1, 'text': 'Hi'}]
+        style = lambda ass: [line for line in ass.splitlines() if line.startswith('Style: ')][0].split(',')
+        normal = style(caption_job.build_ass(cues, 1920, 1080, 'bold', 'bottom'))
+        large = style(caption_job.build_ass(cues, 1920, 1080, 'bold', 'bottom', 1.5))
+        small = style(caption_job.build_ass(cues, 1920, 1080, 'bold', 'bottom', 0.6))
+        self.assertEqual(large[2], str(round(1080 * 0.072 * 1.5)))
+        self.assertEqual(small[2], str(round(1080 * 0.072 * 0.6)))
+        self.assertAlmostEqual(float(large[16]), float(normal[16]) * 1.5, delta=0.1)
+        self.assertEqual(large[21], normal[21])  # margins stay put
+
     def test_ass_text_cannot_inject_overrides(self):
         ass = caption_job.build_ass([{'start': 0, 'end': 1, 'text': '{\\fs200}Hi \\N there\x07'}], 640, 360, 'bold', 'bottom')
         dialogue = ass.splitlines()[-1]
@@ -72,6 +83,30 @@ class Rendering(unittest.TestCase):
         self.assertEqual(caption_job.output_name({'name': 'My Holiday (final).MOV'}, {'language': 'en', 'translate_to': 'ur'}),
                          'My_Holiday_final-subtitled-ur.mp4')
         self.assertEqual(caption_job.output_name({'name': ''}, {'language': 'es', 'translate_to': None}), 'video-subtitled-es.mp4')
+
+
+class LinkRelay:
+    def __init__(self, settings):
+        self.settings, self.calls, self.outputs, self.result = settings, [], {}, None
+
+    def get(self, path):
+        return {'status': 'queued', 'source_type': 'link', 'source_url': 'https://example.org/v/1', 'chunk_count': 0, 'size': 0, 'name': '', 'settings': self.settings}
+
+    def put_bytes(self, path, data, content_type='application/octet-stream'):
+        self.calls.append(('put', path.split('/')[1]))
+        if path.startswith('/output/'):
+            self.outputs[int(path.rsplit('/', 1)[1])] = data
+        return {'ok': True}
+
+    def progress(self, stage, progress, message, **extra):
+        self.calls.append(('progress', stage, 'preview' in extra))
+
+    def chat(self, *args, **kwargs):
+        raise AssertionError
+
+    def post(self, path, value):
+        self.result = value
+        return {'ok': True}
 
 
 class FakeRelay:
@@ -160,6 +195,33 @@ class EndToEnd(unittest.TestCase):
         self.assertIn('awaiting_settings', [stage for stage, _ in relay.events])
         self.assertEqual(relay.result['translated_cues'], [])
         self.assertEqual(relay.result['video']['name'], 'Clip-subtitled-en.mp4')
+
+    def test_link_preview_comes_from_the_stream_before_the_download(self):
+        import link_video
+        relay = LinkRelay({'language': 'en', 'translate_to': None, 'style': 'classic', 'position': 'bottom', 'size': 1.3})
+        source = self.work / 'downloaded.mp4'
+        source.write_bytes(self.source)
+        order = []
+        quick = {'frame': b'\xff\xd8quick', 'preview': {'width': 360, 'height': 640, 'duration': 3}}
+        def stream_frame(url, target):
+            order.append('stream')
+            return quick
+        def download_link(url, directory, audio=True):
+            order.append(('download', audio, len([c for c in relay.calls if c[:2] == ('put', 'frame')])))
+            return source, None
+        built = []
+        original_build = caption_job.build_ass
+        with patch.object(caption_job, 'Relay', return_value=relay), \
+                patch.object(link_video, 'stream_frame', stream_frame), patch.object(link_video, 'download_link', download_link), \
+                patch.object(caption_job, 'build_ass', side_effect=lambda *a: built.append(a) or original_build(*a)), \
+                patch.object(caption_job, 'transcribe', return_value=([{'start': 0, 'end': 2, 'text': 'Hi'}], False)):
+            caption_job.run('12345678-1234-4123-8123-123456789abc', self.work)
+        # Frame sent before the download started; the download skips audio; no second frame.
+        self.assertEqual(order, ['stream', ('download', False, 1)])
+        self.assertEqual([c for c in relay.calls if c[0] == 'put' and c[1] == 'frame'], [('put', 'frame')])
+        self.assertIn(('progress', 'fetching', True), relay.calls)
+        self.assertEqual(built[0][-1], 1.3)
+        self.assertEqual(relay.result['video']['name'], 'video-subtitled-en.mp4')
 
     def test_audio_free_video_is_rejected(self):
         silent = self.work / 'silent.mp4'

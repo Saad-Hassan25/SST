@@ -70,9 +70,9 @@ def ass_text(text):
     return '\\N'.join(line.strip() for line in text.strip().split('\n') if line.strip())
 
 
-def build_ass(cues, width, height, design, position):
+def build_ass(cues, width, height, design, position, scale=1.0):
     size, bold, colour, outline, shadow, border = DESIGNS[design]
-    unit = min(width, height)
+    unit = min(width, height) * scale  # the size slider scales text, outline and shadow together
     box = border == 3
     outline_colour = '&H60000000' if box else '&H00000000'
     margin_v = 0 if position == 'middle' else round(height * 0.06)
@@ -341,11 +341,20 @@ def run(job_id, work):
     if manifest.get('status') in ('cancelled', 'error'):
         raise JobError('cancelled')
 
+    quick = None
     if manifest['source_type'] == 'link':
-        from link_video import VideoSourceError, download_link
-        relay.progress('fetching', 0.02, 'Downloading your video…')
+        from link_video import VideoSourceError, download_link, stream_frame
+        relay.progress('fetching', 0.02, 'Getting a preview…')
         try:
-            source, _ = download_link(manifest['source_url'], work / 'input')
+            # One frame read straight from the stream, so the preview does not wait for the whole download.
+            quick = stream_frame(manifest['source_url'], work / 'quick.jpg')
+        except VideoSourceError as error:
+            raise JobError(error.code) from None
+        if quick:
+            relay.put_bytes('/frame', quick['frame'], 'image/jpeg')
+            relay.progress('fetching', 0.05, 'Preview ready. Downloading the full video…', preview=quick['preview'])
+        try:
+            source, _ = download_link(manifest['source_url'], work / 'input', audio=False)
         except VideoSourceError as error:
             raise JobError(error.code) from None
     else:
@@ -358,8 +367,8 @@ def run(job_id, work):
             raise JobError('source_incomplete')
 
     duration, width, height = probe(source)
-    frame = preview_frame(source, duration, work / 'frame.jpg')
-    relay.put_bytes('/frame', frame, 'image/jpeg')
+    if not quick:
+        relay.put_bytes('/frame', preview_frame(source, duration, work / 'frame.jpg'), 'image/jpeg')
     preview = {'width': width, 'height': height, 'duration': round(duration, 2)}
 
     settings = manifest.get('settings')
@@ -367,7 +376,8 @@ def run(job_id, work):
         relay.progress('awaiting_settings', 0.08, 'Preview ready. Choose your languages and style, then start.', preview=preview)
         settings = wait_for_settings(relay)['settings']
     if settings['language'] not in LANGUAGE_CODES or (settings.get('translate_to') and settings['translate_to'] not in LANGUAGE_CODES) \
-            or settings['style'] not in STYLES or settings['position'] not in POSITIONS:
+            or settings['style'] not in STYLES or settings['position'] not in POSITIONS \
+            or not 0.6 <= float(settings.get('size') or 1) <= 1.6:
         raise JobError('processing')
     target = settings.get('translate_to') or settings['language']
     fonts = install_cjk_fonts() if (target in CJK or settings['language'] in CJK) else None
@@ -393,7 +403,7 @@ def run(job_id, work):
         fonts.wait(timeout=600)
     size = render_size(width, height)
     ass = work / 'captions.ass'
-    ass.write_text(build_ass(translated or cues, *size, settings['style'], settings['position']), encoding='utf-8')
+    ass.write_text(build_ass(translated or cues, *size, settings['style'], settings['position'], float(settings.get('size') or 1)), encoding='utf-8')
     relay.progress('rendering', 0.7, 'Adding subtitles to your video…')
     output = work / 'subtitled.mp4'
     render(source, ass, size, output, duration,

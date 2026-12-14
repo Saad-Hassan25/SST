@@ -14,7 +14,7 @@ class VideoSourceError(ValueError):
         super().__init__(code)
 
 
-def download_link(url, directory):
+def download_link(url, directory, audio=True):
     parsed=urlsplit(url)
     if parsed.scheme not in {'http','https'} or not parsed.hostname or parsed.username or parsed.password:
         raise VideoSourceError('source_unavailable')
@@ -60,6 +60,8 @@ def download_link(url, directory):
             raise VideoSourceError('source_limit')
         if not any(stream.get('codec_type')=='audio' for stream in metadata['streams']):
             raise VideoSourceError('source_unavailable')
+        if not audio:
+            return source,None
         audio=directory/'audio.wav'
         stage='extract audio'
         subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-i',str(source),'-vn','-ar','16000','-ac','1','-c:a','pcm_s16le',str(audio)],capture_output=True,check=True,timeout=300)
@@ -72,6 +74,63 @@ def download_link(url, directory):
         status=re.search(r'HTTP Error (\d{3})',str(error))
         print(f'Video source {stage} failed ({type(error).__name__})'+(' HTTP '+status[1] if status else '')+'.',file=sys.stderr)
         raise VideoSourceError('source_unavailable') from None
+
+
+STREAMABLE={'http','https','m3u8','m3u8_native'}
+
+
+def stream_frame(url, target, at=1.0):
+    """A preview frame read from the video stream without downloading the video.
+
+    Returns {'frame': jpeg bytes, 'preview': {width, height, duration}} or None when the
+    site gives no directly readable stream (the caller then waits for the download).
+    Raises VideoSourceError only for clear answers: unsupported link or too long."""
+    parsed=urlsplit(url)
+    if parsed.scheme not in {'http','https'} or not parsed.hostname or parsed.username or parsed.password:
+        raise VideoSourceError('source_unavailable')
+    if any(parsed.hostname.lower()==d or parsed.hostname.lower().endswith('.'+d) for d in ['youtube.com','youtu.be','youtube-nocookie.com']):
+        raise VideoSourceError('source_unavailable')
+    try:
+        import yt_dlp
+        from fetch import QUALITY_PRESETS,apply_env_hardening
+        class QuietLogger:
+            def debug(self,*_):pass
+            def warning(self,*_):pass
+            def error(self,*_):pass
+        options=apply_env_hardening({'format':QUALITY_PRESETS['720p'],'noplaylist':True,'playlistend':1,'quiet':True,
+            'no_warnings':True,'logger':QuietLogger(),'socket_timeout':20,'retries':1})
+        with yt_dlp.YoutubeDL(options) as extractor:
+            info=extractor.extract_info(url,download=False)
+        if info.get('_type')=='playlist':
+            info=(info.get('entries') or [None])[0] or {}
+    except Exception:
+        return None  # the full download reports the real error
+    duration=info.get('duration')
+    if duration and duration>1200:
+        raise VideoSourceError('source_limit')
+    formats=info.get('requested_formats') or [info]
+    video=next((f for f in formats if f.get('url') and f.get('vcodec')!='none'),None)
+    if not video or (video.get('protocol') or 'https').split('+')[0] not in STREAMABLE:
+        return None
+    headers=''.join(f'{k}: {v}\r\n' for k,v in (video.get('http_headers') or info.get('http_headers') or {}).items() if '\n' not in str(v))
+    seek=min(at,(duration or 10)/10)
+    command=['ffmpeg','-v','error','-nostdin','-y']+(['-headers',headers] if headers else [])+[
+        '-ss',f'{seek:.2f}','-i',video['url'],'-frames:v','1','-vf',"scale='min(960,iw)':-2",'-q:v','4',str(target)]
+    try:
+        subprocess.run(command,capture_output=True,check=True,timeout=45)
+        frame=Path(target).read_bytes()
+    except Exception:
+        return None
+    if frame[:2]!=b'\xff\xd8' or len(frame)>2000000:
+        return None
+    width,height=video.get('width'),video.get('height')
+    if not (width and height):
+        try:
+            probe=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',str(target)],capture_output=True,check=True,timeout=15)
+            stream=json.loads(probe.stdout)['streams'][0];width,height=stream['width'],stream['height']
+        except Exception:
+            return None
+    return {'frame':frame,'preview':{'width':int(width),'height':int(height),'duration':round(float(duration or 0),2)}}
 
 
 def publish_captioned(source,subtitles,style,directory,job_id):

@@ -53,7 +53,8 @@
   const radio = name => document.querySelector(`input[name="${name}"]:checked`).value;
   function settings() {
     const language = $('g-spoken').value, target = $('g-target').value;
-    return { language, translate_to: target && target !== language ? target : null, style: radio('g-style'), position: radio('g-position') };
+    return { language, translate_to: target && target !== language ? target : null, style: radio('g-style'), position: radio('g-position'),
+      size: Number($('g-size').value) / 100 };
   }
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS) || 'null');
@@ -62,15 +63,19 @@
       if ([...$('g-target').options].some(o => o.value === (prefs.target || ''))) $('g-target').value = prefs.target || '';
       document.querySelector(`input[name="g-style"][value="${prefs.style}"]`)?.click();
       document.querySelector(`input[name="g-position"][value="${prefs.position}"]`)?.click();
+      if (Number.isFinite(prefs.size) && prefs.size >= 0.6 && prefs.size <= 1.6) $('g-size').value = String(Math.round(prefs.size * 20) * 5);
     }
   } catch {}
   function updatePreview() {
     const s = settings(), stage = $('g-stage');
     stage.dataset.style = s.style; stage.dataset.position = s.position;
+    stage.style.setProperty('--s', String(s.size)); $('g-size-value').textContent = Math.round(s.size * 100) + '%';
     $('g-sample').textContent = SAMPLES[s.translate_to || s.language] || SAMPLES.en;
-    try { localStorage.setItem(PREFS, JSON.stringify({ language: s.language, target: $('g-target').value, style: s.style, position: s.position })); } catch {}
+    try { localStorage.setItem(PREFS, JSON.stringify({ language: s.language, target: $('g-target').value, style: s.style, position: s.position, size: s.size })); } catch {}
   }
   for (const node of document.querySelectorAll('#g-settings select, #g-settings input')) node.addEventListener('change', updatePreview);
+  $('g-size').addEventListener('input', updatePreview);
+  $('g-size-reset').addEventListener('click', () => { $('g-size').value = '100'; updatePreview(); });
   new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
     $('g-stage').style.setProperty('--u', Math.min(width, height) + 'px');
@@ -103,7 +108,7 @@
     setStep(ready ? 'settings' : 'source');
   }
   function lock(locked) {
-    for (const node of document.querySelectorAll('#g-source button, #g-source input, #g-settings select, #g-settings input')) node.disabled = locked;
+    for (const node of document.querySelectorAll('#g-source button, #g-source input, #g-settings select, #g-settings input, #g-settings button:not(#g-start)')) node.disabled = locked;
   }
 
   /* ---- source: upload ---- */
@@ -184,8 +189,8 @@
       const created = await api('/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'link', url }) });
       job = { id: created.job_id, token: created.token, source: 'link', started: false, url };
       saveJob(); setURL(job.id); frameShownFor = null;
-      showEmpty('Fetching your video. This takes about a minute…', true);
-      sourceStatus('Fetching your video. Choose your languages and style meanwhile.');
+      showEmpty('Getting a preview. This usually takes 20 to 40 seconds…', true);
+      sourceStatus('Getting a preview of your video. Choose your languages and style meanwhile.');
       poll();
     } catch (error) { sourceStatus(error.message, true); }
     finally { $('g-load').disabled = false; refreshStart(); }
