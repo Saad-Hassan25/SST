@@ -28,7 +28,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Create video fixture
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          sudo apt-get update || echo "::warning::apt-get update reported errors; continuing."
+          sudo apt-get install -y ffmpeg
           mkdir -p .wrangler/test-media
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=10 -t 1 -pix_fmt yuv420p .wrangler/test-media/sample.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=0x142c3d:size=640x360:rate=15 -f lavfi -i sine=frequency=440:sample_rate=16000 -t 4 -c:v libx264 -pix_fmt yuv420p -c:a aac .wrangler/test-media/studio.mp4

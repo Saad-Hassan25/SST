@@ -130,18 +130,19 @@ async function handleTrigger(request, env) {
   // ALLOWED_ORIGIN, never from client input, so this can't be turned into a relay
   // that mails attacker-controlled links to arbitrary people.
   let notifyEmail = null;
-  let jobName = "";
   if (notify === true) {
     const e = typeof email === "string" ? email.trim() : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 254)
       return json(env, { error: "Enter a valid email address." }, 400);
     notifyEmail = e;
-    // Optional label for the email. Collapse all whitespace (newlines included, so it
-    // can't inject a header when used in the subject) and cap the length. Purely
-    // cosmetic, so a bad value is dropped rather than rejected.
-    if (typeof name === "string")
-      jobName = name.replace(/\s+/g, " ").trim().slice(0, 100);
   }
+  // Optional name: the downloaded file's name (fetch.py makes it filename-safe) and
+  // the email label. Collapse all whitespace and control characters (so it can't
+  // inject a header when used in the subject) and cap the length. A bad value is
+  // dropped rather than rejected.
+  const jobName = typeof name === "string"
+    ? name.replace(/[\s\x00-\x1f\x7f]+/g, " ").trim().slice(0, 100)
+    : "";
 
   // Diarization is transcribe-only. `speakers` ends up as a command argument on the
   // runner, so it has to be a plain small integer. Number() rather than parseInt():
@@ -177,10 +178,10 @@ async function handleTrigger(request, env) {
           diarize: wantDiarize,
           speakers: speakerCount,
           ...(mode === "captions" ? { subtitles: body.subtitles, caption_style: body.caption_style } : {}),
+          name: jobName,
           // Only present when the user opted into email. `site` is the trusted base
           // for the emailed link; the workflow falls back to a default if it's blank.
-          // `name` is the optional, sanitized label shown in the email (may be "").
-          ...(notifyEmail ? { email: notifyEmail, site: env.ALLOWED_ORIGIN || "", name: jobName } : {}),
+          ...(notifyEmail ? { email: notifyEmail, site: env.ALLOWED_ORIGIN || "" } : {}),
         },
       }),
     }

@@ -43,7 +43,8 @@ jobs:
         if: steps.source.outputs.link == 'true'
         run: |
           pip install -U yt-dlp
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+          sudo apt-get update || echo "::warning::apt-get update reported errors; continuing."
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
       - name: Configure optional download cookies
         if: steps.source.outputs.link == 'true'
         run: |

@@ -22,6 +22,7 @@ import argparse
 import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 import yt_dlp
@@ -122,12 +123,42 @@ def apply_env_hardening(opts: dict) -> dict:
     return opts
 
 
+TITLE_CHARS = 20   # an untitled-by-the-user download keeps this much of the video title
+NAME_CHARS = 80    # cap for a name the user typed
+
+# Facebook prefixes titles with engagement counts: "1M views · 22K reactions | Real title".
+ENGAGEMENT_PREFIX = re.compile(
+    r"^\s*[\d.,]+\s*[KMB]?\s+views?\s*[·•|｜-]\s*(?:[\d.,]+\s*[KMB]?\s+reactions?\s*[·•|｜-]\s*)?", re.I)
+
+
+def safe_name(text: str, limit: int) -> str:
+    """ASCII letters, digits, '.', '-' and '_' only.
+
+    GitHub release asset names and the workflow's upload glob both mangle anything
+    else, so the name is made safe here, once, before the file is written.
+    """
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    text = re.sub(r"[^A-Za-z0-9._-]+", "_", text)
+    text = re.sub(r"_{2,}", "_", text).strip("._-")
+    return text[:limit].strip("._-")
+
+
+def output_name(user_name: str, info: dict) -> str:
+    """The user's name if it has any usable characters, else the first 20 of the title."""
+    name = safe_name(user_name, NAME_CHARS)
+    if name:
+        return name
+    title = ENGAGEMENT_PREFIX.sub("", info.get("title") or "")
+    return safe_name(title, TITLE_CHARS) or safe_name(f"video-{info.get('id') or 'download'}", TITLE_CHARS)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", required=True)
     ap.add_argument("--mode", choices=["video", "audio"], required=True)
     ap.add_argument("--quality", default="best")
     ap.add_argument("--out-dir", default="output")
+    ap.add_argument("--name", default="", help="file name without extension (optional)")
     args = ap.parse_args()
 
     # Defense in depth: the Worker already validates, but never trust input.
@@ -136,7 +167,10 @@ def main():
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    outtmpl = str(out / "%(title)s [%(id)s].%(ext)s")
+    # A fixed short name while downloading: the site's title can be longer than the
+    # filesystem allows (Facebook titles carry the whole caption). The file is renamed
+    # once the download is finished.
+    outtmpl = str(out / "download.%(ext)s")
 
     if args.mode == "video":
         opts = {
@@ -169,9 +203,16 @@ def main():
         report_failure(classify_error(str(e)))
 
     dls = info.get("requested_downloads")
-    path = dls[0]["filepath"] if dls else ydl.prepare_filename(info)
-    log(f"Saved: {path}")
-    print(path)  # stdout: the path only
+    path = Path(dls[0]["filepath"] if dls else ydl.prepare_filename(info))
+    if not path.exists():
+        found = [p for p in out.glob("download.*") if p.is_file() and p.suffix not in {".part", ".ytdl"}]
+        if not found:
+            report_failure("The download finished but no file was produced. Try again.")
+        path = max(found, key=lambda p: p.stat().st_size)
+    final = path.with_name(output_name(args.name, info) + path.suffix.lower())
+    path.replace(final)
+    log(f"Saved: {final.name}")
+    print(final)  # stdout: the path only
 
 
 if __name__ == "__main__":

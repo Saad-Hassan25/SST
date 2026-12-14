@@ -33,8 +33,9 @@ jobs:
       # the emailed link always points at the real site and cannot be a phishing link.
       NOTIFY_EMAIL: ${{ github.event.client_payload.email }}
       SITE_URL: ${{ github.event.client_payload.site }}
-      # Optional cosmetic label for the email (already whitespace-collapsed and length-
-      # capped by the Worker). Escaped before it goes into the HTML body.
+      # Optional name from the user (already whitespace-collapsed and length-capped by
+      # the Worker). Names the downloaded file (fetch.py makes it filename-safe) and
+      # labels the email, where it is escaped before it goes into the HTML body.
       JOB_NAME: ${{ github.event.client_payload.name }}
       GH_TOKEN: ${{ github.token }}          # used by the `gh` CLI
       GITHUB_REPOSITORY: ${{ github.repository }}
@@ -81,8 +82,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      # One broken third-party apt source (packages.microsoft.com returned 403 on the
+      # Ubuntu 26.04 image) makes `apt-get update` exit non-zero even though the Ubuntu
+      # lists refreshed. Don't let that sink the job; the install itself still must pass.
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update || echo "::warning::apt-get update reported errors; continuing."
+            sudo apt-get install -y ffmpeg
+          fi
 
       - name: Install yt-dlp (latest)
         run: pip install -U yt-dlp
@@ -159,7 +167,7 @@ jobs:
         run: |
           gh release edit "job-$JOB_ID" --repo "$GITHUB_REPOSITORY" \
             --notes "$(printf 'status: running\nstage: downloading\nmode: %s' "$MODE")" || true
-          python scripts/fetch.py --mode video --url "$URL" --quality "$QUALITY" --out-dir output
+          python scripts/fetch.py --mode video --url "$URL" --quality "$QUALITY" --out-dir output --name "$JOB_NAME"
 
       - name: Download audio + transcribe
         if: env.MODE == 'transcribe'
@@ -172,7 +180,7 @@ jobs:
           }
 
           setstage downloading
-          python scripts/fetch.py --mode audio --url "$URL" --out-dir work
+          python scripts/fetch.py --mode audio --url "$URL" --out-dir work --name "$JOB_NAME"
 
           setstage transcribing
           # An array, not a string: unquoted word-splitting is what makes this kind of

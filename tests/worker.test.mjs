@@ -66,6 +66,17 @@ test('download and speaker-labelled transcription dispatch retain the existing c
   assert.equal((await worker.fetch(call('/trigger', { mode: 'download', url: 'https://media.test/video', quality: '720p' }), env)).status, 200);
   assert.equal(payload.event_type, 'download'); assert.equal(payload.client_payload.quality, '720p');
 });
+test('download name reaches the runner without email, sanitized, and email stays opt-in', async t => {
+  const { env } = environment(); let payload;
+  t.mock.method(globalThis, 'fetch', async (_url, opts) => { payload = JSON.parse(opts.body); return new Response(null, { status: 204 }); });
+  const body = { mode: 'download', url: 'https://media.test/video', quality: '720p', name: '  Foldable\n\tStool\u0000 ' + 'x'.repeat(200) };
+  assert.equal((await worker.fetch(call('/trigger', body), env)).status, 200);
+  assert.equal(payload.client_payload.name, ('Foldable Stool ' + 'x'.repeat(200)).slice(0, 100));
+  assert.equal(payload.client_payload.email, undefined);
+  assert.equal(payload.client_payload.site, undefined);
+  assert.equal((await worker.fetch(call('/trigger', { mode: 'download', url: 'https://media.test/video', quality: '720p' }), env)).status, 200);
+  assert.equal(payload.client_payload.name, '');
+});
 test('half-uploaded releases remain running and completed transcripts prefer diarized files', async t => {
   const { env } = environment();
   let done = false;
