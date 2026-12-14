@@ -113,7 +113,7 @@
   $('replace-media').addEventListener('click', () => $('media-file').click());
   for (const type of ['dragenter', 'dragover']) $('dropzone').addEventListener(type, event => { event.preventDefault(); $('dropzone').classList.add('drag-over'); });
   for (const type of ['dragleave', 'drop']) $('dropzone').addEventListener(type, event => { event.preventDefault(); $('dropzone').classList.remove('drag-over'); if (type === 'drop' && event.dataTransfer.files[0]) setMedia(event.dataTransfer.files[0]); });
-  $('preview').addEventListener('loadedmetadata', () => { $('file-meta').textContent = `${(file.size / 1024**2).toFixed(1)} MB · ${SRT.secToTs($('preview').duration).slice(0, 8)}`; });
+  $('preview').addEventListener('loadedmetadata', () => { $('file-meta').textContent = `${(file.size / 1024**2).toFixed(1)} MB, ${SRT.secToTs($('preview').duration).slice(0, 8)}`; });
   $('preview').addEventListener('error', () => { if (file) status('Preview unavailable for this format.', 'The local processor may still read it. MP4 with H.264/AAC works in most browsers.'); });
   $('import-file').addEventListener('change', async event => {
     const input = event.target.files[0]; if (!input || busy) return;
@@ -197,7 +197,7 @@
     if($('delivery-email').checked&&!validRecipient(email))throw new Error('Enter a valid recipient email address.');
     const render_video=!!subtitles || $('link-render-video').checked;
     $('export-results').replaceChildren();
-    const created=await http(speechBase()+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('speech-model').value,language:$('source-language').value,chunk_count:0,source_url,render_video,caption_style:$('caption-style').value,email,name:'Video link · '+new URL(source_url).hostname,translate_to:!subtitles&&$('job-translate').checked?$('job-translate-to').value:null,...(subtitles?{subtitles}: {})}),signal});
+    const created=await http(speechBase()+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('speech-model').value,language:$('source-language').value,chunk_count:0,source_url,render_video,caption_style:$('caption-style').value,email,name:'Video link: '+new URL(source_url).hostname,translate_to:!subtitles&&$('job-translate').checked?$('job-translate-to').value:null,...(subtitles?{subtitles}: {})}),signal});
     activeRecordingId=created.job_id;try{sessionStorage.setItem('prompter_media_job',created.job_id);}catch{}
     await http(speechBase()+'/jobs/'+created.job_id+'/start',{method:'POST',headers:{Authorization:'Bearer '+created.upload_token,'Content-Type':'application/json'},body:'{}',signal});
     renderRecordingJob({...created,status:'queued',source_type:'link',message:'Video link accepted. The server will download and process it; you can close this tab.',notification:email?'pending':'none'});

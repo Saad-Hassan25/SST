@@ -97,14 +97,14 @@ const server = http.createServer(async (req, res) => {
     await expect(task(IDS[1])).toContainText('This video is private');
     await expect(task(IDS[2])).toContainText('Transcript ready');
     await expect(task(IDS[2]).getByRole('link', { name: 'Plain .srt' })).toHaveAttribute('href', asset('Clip.srt'));
-    await expect(page.locator('#tasks-counts')).toHaveText('1 running · 1 ready · 1 failed');
+    await expect(page.locator('#tasks-counts')).toHaveText('1 running, 1 ready, 1 failed');
     console.log('PASS each task tracks its own status');
 
     await page.clock.runFor(16000);
     const download = task(IDS[0]).getByRole('link', { name: 'Download' });
     await expect(download).toHaveAttribute('href', asset('Foldable_Stool.mp4'));
-    await expect(task(IDS[0])).toContainText('Foldable_Stool.mp4 · 5.3 MB');
-    await expect(page.locator('#tasks-counts')).toHaveText('2 ready · 1 failed');
+    await expect(task(IDS[0])).toContainText('Foldable_Stool.mp4 (5.3 MB)');
+    await expect(page.locator('#tasks-counts')).toHaveText('2 ready, 1 failed');
     const finishedPolls = polls.get(IDS[1]);
     await page.clock.runFor(60000);
     assert.equal(polls.get(IDS[1]), finishedPolls, 'finished tasks stop polling');

@@ -76,3 +76,16 @@ a.card:hover{border-color:var(--coral,#ef795f)}
 @media(max-width:900px){.explainer .tool-explain{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.card-grid,.explainer .tool-explain{grid-template-columns:1fr}.page-main{padding:30px 16px 6px}.prose{font-size:16px}.page-main .lede{font-size:17px}.prose h2{font-size:22px}}
 @media(max-width:640px){.explainer .tool-explain.guide-links{grid-template-columns:1fr}}
+
+/* House style: square corners on every element, and no decorative dots. Page
+   stylesheets still carry older radius values; this rule overrides them all. */
+*,*::before,*::after{border-radius:0!important}
+ul{list-style-type:square}
+input[type=radio]{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin:2px 0 0;flex:none;border:1.5px solid #8a948f;background:#fffdf7;cursor:pointer;vertical-align:middle}
+input[type=radio]:checked{border-color:#a93f28;background:#a93f28;box-shadow:inset 0 0 0 3px #fffdf7}
+input[type=radio]:focus-visible{outline:2px solid #a93f28;outline-offset:2px}
+input[type=radio]:disabled{opacity:.5;cursor:not-allowed}
+progress{-webkit-appearance:none;appearance:none;border:0;background:#e8e5da}
+progress::-webkit-progress-bar{background:#e8e5da}
+progress::-webkit-progress-value{background:#a93f28}
+progress::-moz-progress-bar{background:#a93f28}
