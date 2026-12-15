@@ -185,11 +185,11 @@ test('Riva availability failures return promptly so the caller can rebuild the b
   }
 });
 
-test('DeepSeek is allowlisted with reasoning disabled and keeps its translation prompt',async t=>{
-  const {env,instances}=environment(),body=chat('deepseek-ai/deepseek-v4.1-flash');
+test('Inkling is allowlisted and keeps its translation prompt',async t=>{
+  const {env,instances}=environment(),body=chat('thinkingmachines/inkling-2-small');
   body.payload.messages=[{role:'system',content:'Translate from English to Spanish.'},{role:'user',content:'[0] Hello.'}];
-  const input=validateAI(body);assert.deepEqual(input.payload.chat_template_kwargs,{thinking:false});
-  t.mock.method(globalThis,'fetch',async(_url,options)=>{const payload=JSON.parse(options.body);assert.equal(payload.model,body.payload.model);assert.deepEqual(payload.messages,body.payload.messages);assert.deepEqual(payload.chat_template_kwargs,{thinking:false});return Response.json(completion('[0] Hola.'));});
+  const input=validateAI(body);assert.equal(input.payload.chat_template_kwargs,undefined);
+  t.mock.method(globalThis,'fetch',async(_url,options)=>{const payload=JSON.parse(options.body);assert.equal(payload.model,body.payload.model);assert.deepEqual(payload.messages,body.payload.messages);assert.equal(payload.chat_template_kwargs,undefined);return Response.json(completion('[0] Hola.'));});
   await worker.fetch(call('/ai/jobs',body),env);await instances.get(ID).alarm();assert.equal((await instances.get(ID).storage.get('job')).status,'done');
 });
 test('large vision inputs are persisted in bounded chunks', async t => {

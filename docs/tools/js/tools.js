@@ -83,7 +83,7 @@
   const rivaLanguages = new Set(["en", "ar", "bg", "cs", "da", "de", "el", "es", "es-us", "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "ja", "ko", "lt", "lv", "nl", "no", "pl", "pt", "pt-br", "ro", "ru", "sk", "sl", "sv", "th", "tr", "uk", "vi", "zh", "zh-tw"]);
   async function translateText(text, from, to, validate = () => true, unavailable = new Set()) {
     if (from === to) return text;
-    const candidates = [...(rivaLanguages.has(from) && rivaLanguages.has(to) ? [M.translate] : []), M.chatFast, "deepseek-ai/deepseek-v4.1-flash"];
+    const candidates = [...(rivaLanguages.has(from) && rivaLanguages.has(to) ? [M.translate] : []), M.chatFast, "thinkingmachines/inkling-2-small"];
     const checked = value => { if (typeof value !== 'string' || !value.trim() || !validate(value)) throw invalidResult('Translation did not preserve every subtitle cue.'); return value; };
     for (const model of candidates) {
       if (unavailable.has(model)) continue;

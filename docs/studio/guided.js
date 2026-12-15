@@ -44,12 +44,20 @@
   function sourceStatus(text, error = false) { const n = $('g-source-status'); n.textContent = text; n.classList.toggle('error', error); n.classList.toggle('hidden', !text); }
 
   /* ---- languages, design, position ---- */
+  // Translation is done by NVIDIA Riva, which translates between these languages.
+  const TRANSLATABLE = new Set('en ar bg cs da de el es es-us et fi fr hi hr hu id it ja ko lt lv nl no pl pt pt-br ro ru sk sl sv th tr uk vi zh zh-tw'.split(' '));
   for (const [code, name] of cfg.languages) {
     if (code === 'auto') continue;
     $('g-spoken').append(new Option(name, code));
-    $('g-target').append(new Option(name, code));
+    if (TRANSLATABLE.has(code)) $('g-target').append(new Option(name, code));
   }
   $('g-target').prepend(new Option('Same as spoken (no translation)', ''));
+  function syncTargets() {
+    // A spoken language Riva cannot translate from can only be subtitled as spoken.
+    const can = TRANSLATABLE.has($('g-spoken').value);
+    for (const option of $('g-target').options) option.disabled = !can && option.value !== '';
+    if (!can) $('g-target').value = '';
+  }
   const radio = name => document.querySelector(`input[name="${name}"]:checked`).value;
   function settings() {
     const language = $('g-spoken').value, target = $('g-target').value;
@@ -67,6 +75,7 @@
     }
   } catch {}
   function updatePreview() {
+    syncTargets();
     const s = settings(), stage = $('g-stage');
     stage.dataset.style = s.style; stage.dataset.position = s.position;
     stage.style.setProperty('--s', String(s.size)); $('g-size-value').textContent = Math.round(s.size * 100) + '%';

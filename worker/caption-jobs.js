@@ -18,6 +18,8 @@ const LINK_WINDOW_MS = 40 * 60 * 1000;          // fetch + up to 20 minutes wait
 const RUN_WINDOW_MS = 75 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const LANGUAGES = new Set('en ar ur hi es es-us fr de it pt pt-br ru zh zh-tw ja ko nl sv da fi no pl tr vi th id ms cs ro uk el hu bg hr sk sl et lv lt fa'.split(' '));
+// Translation is done by NVIDIA Riva only; these are the languages it translates.
+export const TRANSLATABLE = new Set('en ar bg cs da de el es es-us et fi fr hi hr hu id it ja ko lt lv nl no pl pt pt-br ro ru sk sl sv th tr uk vi zh zh-tw'.split(' '));
 const STYLES = new Set(['classic', 'bold', 'boxed', 'yellow']);
 const POSITIONS = new Set(['bottom', 'middle', 'top']);
 const SIZE_MIN = 0.6, SIZE_MAX = 1.6;               // multiplier on each design's default text size
@@ -50,6 +52,7 @@ export function validSettings(value) {
   const size = value.size === undefined || value.size === null ? 1 : Number(value.size);
   if (!LANGUAGES.has(language) || (target && !LANGUAGES.has(target)) || !STYLES.has(value.style) || !POSITIONS.has(value.position)) return null;
   if (!Number.isFinite(size) || size < SIZE_MIN || size > SIZE_MAX) return null;
+  if (target && target !== language && (!TRANSLATABLE.has(language) || !TRANSLATABLE.has(target))) return null;
   return { language, translate_to: target && target !== language ? target : null, style: value.style, position: value.position, size: Math.round(size * 100) / 100 };
 }
 

@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 import wave
 
-from media_job import ASR, exports, split_segment, translate_cues, words_to_cues
+from media_job import ASR, RIVA_LANGS, exports, split_segment, translate_riva, words_to_cues
 
 RELAY = 'https://yt-actions-relay.yt-actions-relay.workers.dev/captions/jobs/'
 AGENT = 'Prompter-Caption-Processor/1.0'
@@ -220,9 +220,7 @@ class Relay:
         payload = {'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': 4096, 'stream': False}
         if model.startswith('nvidia/nemotron-3'):
             payload['chat_template_kwargs'] = {'enable_thinking': False}
-        elif model == 'deepseek-ai/deepseek-v4.1-flash':
-            payload['chat_template_kwargs'] = {'thinking': False}
-        timeout = 60 if model == 'nvidia/riva-translate-4b-instruct-v2' else 120 if model == 'deepseek-ai/deepseek-v4.1-flash' else 240
+        timeout = 60 if model == 'nvidia/riva-translate-4b-instruct-v2' else 120 if model == 'thinkingmachines/inkling-2-small' else 240
         return self.nvidia('https://integrate.api.nvidia.com/v1/chat/completions', json.dumps(payload).encode(), timeout_seconds=timeout)['choices'][0]['message']['content']
 
 
@@ -621,6 +619,9 @@ def run(job_id, work):
             or settings['style'] not in STYLES or settings['position'] not in POSITIONS \
             or not 0.6 <= float(settings.get('size') or 1) <= 1.6:
         raise JobError('processing')
+    if settings.get('translate_to') and settings['translate_to'] != settings['language'] \
+            and (settings['language'] not in RIVA_LANGS or settings['translate_to'] not in RIVA_LANGS):
+        raise JobError('translation_failed')  # Riva cannot translate this pair; the page does not offer it
     target = settings.get('translate_to') or settings['language']
     fonts = install_cjk_fonts() if (target in CJK or settings['language'] in CJK) else None
 
@@ -636,9 +637,8 @@ def run(job_id, work):
     if settings.get('translate_to') and settings['translate_to'] != settings['language']:
         relay.progress('translating', 0.56, 'Translating your subtitles…')
         try:
-            translated = translate_cues(cues, settings['language'], settings['translate_to'], relay.chat,
-                                        lambda done, total: relay.progress('translating', 0.56 + 0.14 * done / total, f'Translated {done} of {total} subtitles.'),
-                                        context='\n'.join(c['text'] for c in cues), prefer_llm=True)
+            translated = translate_riva(cues, settings['language'], settings['translate_to'], relay.chat,
+                                        lambda done, total: relay.progress('translating', 0.56 + 0.14 * done / total, f'Translated {done} of {total} subtitles.'))
         except ValueError:
             raise JobError('translation_failed') from None
 

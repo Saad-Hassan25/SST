@@ -14,18 +14,18 @@ spec.loader.exec_module(studio)
 
 
 class LocalBackendTests(unittest.TestCase):
-    def test_local_chat_accepts_deepseek_backup_with_thinking_disabled(self):
+    def test_local_chat_accepts_inkling_backup(self):
         with patch.object(studio,'nvidia_request',return_value={'choices':[{'message':{'content':'[0] Hola'}}]}) as request_model:
             server=studio.ThreadingHTTPServer(('127.0.0.1',0),studio.Handler)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             base=f'http://127.0.0.1:{server.server_port}'
             try:
-                body={'model':'deepseek-ai/deepseek-v4.1-flash','messages':[{'role':'system','content':'Translate from English to Spanish.'},{'role':'user','content':'[0] Hello'}]}
+                body={'model':'thinkingmachines/inkling-2-small','messages':[{'role':'system','content':'Translate from English to Spanish.'},{'role':'user','content':'[0] Hello'}]}
                 request=urllib.request.Request(base+'/api/chat',data=json.dumps(body).encode(),headers={'Origin':base,'Content-Type':'application/json'})
                 with urllib.request.urlopen(request) as response:
                     self.assertEqual(json.load(response)['choices'][0]['message']['content'],'[0] Hola')
                 payload=json.loads(request_model.call_args.args[1])
-                self.assertEqual(payload['chat_template_kwargs'],{'thinking':False})
+                self.assertNotIn('chat_template_kwargs',payload)
                 self.assertEqual(request_model.call_args.kwargs['timeout_seconds'],120)
             finally:
                 server.shutdown();server.server_close();thread.join()

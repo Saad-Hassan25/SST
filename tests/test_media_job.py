@@ -27,7 +27,7 @@ class BackgroundMediaTests(unittest.TestCase):
             import re
             return ' '.join(marker+' Translated' for marker in re.findall(r'\[\d+\]',messages[1]['content']))
         result=media_job.translate_cues(cues,'en','es',chat)
-        self.assertEqual(calls,['nvidia/riva-translate-4b-instruct-v2','nvidia/nemotron-3.5-lightning-30b-a3b','deepseek-ai/deepseek-v4.1-flash','deepseek-ai/deepseek-v4.1-flash'])
+        self.assertEqual(calls,['nvidia/riva-translate-4b-instruct-v2','nvidia/nemotron-3.5-lightning-30b-a3b','thinkingmachines/inkling-2-small','thinkingmachines/inkling-2-small'])
         self.assertEqual([(c['start'],c['end']) for c in result],[(c['start'],c['end']) for c in cues])
         with self.assertRaises(ValueError):
             media_job.translate_cues(cues,'en','es',lambda *_:'[0] Missing cues')
@@ -118,51 +118,40 @@ class BackgroundMediaTests(unittest.TestCase):
 
 
 
-class ContextTranslation(unittest.TestCase):
+class RivaTranslation(unittest.TestCase):
     cues=[{'start':i,'end':i+1,'text':t} for i,t in enumerate(['واحد','اثنان','ثلاثة'])]
+    words={'واحد':'one','اثنان':'two','ثلاثة':'three'}
 
-    def reply(self,texts):
-        import json
-        return json.dumps([{'id':i,'text':t} for i,t in enumerate(texts)])
-
-    def test_whole_transcript_is_context_and_strong_model_goes_first(self):
+    def test_riva_only_one_line_per_request_in_order(self):
         calls=[]
         def chat(model,messages):
             calls.append((model,messages[0]['content'],messages[1]['content']))
-            return self.reply(['one','two','three'])
-        out=media_job.translate_cues(self.cues,'ar','en',chat,context='واحد\nاثنان\nثلاثة',prefer_llm=True)
+            return self.words[messages[1]['content']]
+        out=media_job.translate_riva(self.cues,'ar','en',chat)
         self.assertEqual([c['text'] for c in out],['one','two','three'])
-        self.assertEqual([c['start'] for c in out],[0,1,2])
-        self.assertEqual(calls[0][0],media_job.CONTEXT_MODELS[0])
-        self.assertIn('Whole transcript',calls[0][1]);self.assertIn('ثلاثة',calls[0][1])
+        self.assertEqual([(c['start'],c['end']) for c in out],[(0,1),(1,2),(2,3)])
+        self.assertEqual({m for m,_,_ in calls},{'nvidia/riva-translate-4b-instruct-v2'})
+        self.assertEqual(sorted(text for _,_,text in calls),sorted(self.words))  # no batching, no markers
+        self.assertTrue(all(system=='ar-en' for _,system,_ in calls))
 
-    def test_merged_or_shifted_lines_fall_back_line_by_line(self):
-        import json
-        calls=[]
+    def test_non_english_pairs_go_through_english(self):
+        systems=[]
         def chat(model,messages):
-            lines=json.loads(messages[1]['content']);calls.append((model,len(lines)))
-            if len(lines)>1:  # merges the first two lines in the batch answer
-                return self.reply(['one two','three'])
-            if model==media_job.CONTEXT_MODELS[0] and lines[0]['text']=='اثنان':
-                return self.reply(['two '*30])  # completes the text from memory: too long
-            return self.reply([{'واحد':'one','اثنان':'two','ثلاثة':'three'}[lines[0]['text']]])
-        riva_calls=[]
-        def riva_chat(model,messages):
-            if model=='nvidia/riva-translate-4b-instruct-v2':
-                riva_calls.append(messages[1]['content']);return '[0] two (riva)'
-            return chat(model,messages)
-        out=media_job.translate_cues(self.cues,'ar','en',riva_chat,context='x',prefer_llm=True)
-        self.assertEqual([c['text'] for c in out],['one','two (riva)','three'])
-        self.assertEqual(len(riva_calls),1)  # only the failing line went to Riva
-        self.assertNotIn((media_job.CONTEXT_MODELS[1],1),calls)  # the fast model was not needed
+            systems.append(messages[0]['content']);return 'x'
+        media_job.translate_riva(self.cues[:1],'ar','fr',chat)
+        self.assertEqual(systems,['ar-en','en-fr'])
 
-    def test_classic_path_is_unchanged_without_context(self):
+    def test_unsupported_pairs_and_outages_fail_without_other_models(self):
+        with self.assertRaises(ValueError):
+            media_job.translate_riva(self.cues,'ur','en',lambda *a:'x')
         calls=[]
-        def chat(model,messages):
-            calls.append(model);return '[0] one [1] two [2] three'
-        media_job.translate_cues(self.cues,'ar','en',chat)
-        self.assertEqual(calls[0],'nvidia/riva-translate-4b-instruct-v2')
-
+        def down(model,messages):
+            calls.append(model);raise OSError('unreachable')
+        with patch.object(media_job.time,'sleep'):
+            with self.assertRaises(ValueError):
+                media_job.translate_riva(self.cues[:1],'ar','en',down)
+        self.assertEqual(set(calls),{'nvidia/riva-translate-4b-instruct-v2'})
+        self.assertEqual(len(calls),3)  # retried, never another model
 
 if __name__=='__main__':
     unittest.main()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CaptionJob, handleCaptions, validSettings, CHUNK_BYTES } from '../worker/caption-jobs.js';
 
 const origin = 'https://prompter.neuralforge.tech', RELAY = 'https://relay/captions/jobs';
-const SETTINGS = { language: 'en', translate_to: 'ur', style: 'boxed', position: 'bottom' };
+const SETTINGS = { language: 'en', translate_to: 'ar', style: 'boxed', position: 'bottom' };
 
 function environment({ allowed = true } = {}) {
   const objects = new Map(), alarms = [];
@@ -50,6 +50,10 @@ test('settings are validated: no automatic language, fixed designs and positions
   assert.equal(validSettings({ ...SETTINGS, size: 1.35 }).size, 1.35);
   assert.equal(validSettings({ ...SETTINGS, size: 3 }), null);
   assert.equal(validSettings({ ...SETTINGS, size: 'huge' }), null);
+  // Translation is Riva only: pairs it cannot translate are refused, plain subtitles are fine.
+  assert.equal(validSettings({ ...SETTINGS, translate_to: 'ur' }), null);
+  assert.equal(validSettings({ ...SETTINGS, language: 'fa', translate_to: 'en' }), null);
+  assert.equal(validSettings({ ...SETTINGS, language: 'ur', translate_to: null }).language, 'ur');
   assert.equal(validSettings({ ...SETTINGS, language: 'auto' }), null);
   assert.equal(validSettings({ ...SETTINGS, style: 'drop-shadow;evil' }), null);
   assert.equal(validSettings({ ...SETTINGS, position: 'left' }), null);

@@ -26,7 +26,7 @@ sys.path.insert(0, str(SAM_ROOT))
 DATA = ROOT / 'work' / 'studio'
 ID = re.compile(r'^[0-9a-f]{32}$')
 CHAT_MODELS = {'nvidia/nemotron-3-super-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b',
-               'nvidia/riva-translate-4b-instruct-v2', 'deepseek-ai/deepseek-v4.1-flash'}
+               'nvidia/riva-translate-4b-instruct-v2', 'thinkingmachines/inkling-2-small'}
 ASR_URL = 'https://1598d209-5e27-4d3c-8079-4751568b1081.invocation.api.nvcf.nvidia.com/v1/audio/transcriptions'
 JOBS = {}
 LOCK = threading.Lock()
@@ -320,9 +320,7 @@ class Handler(SimpleHTTPRequestHandler):
                            'temperature': 0, 'max_tokens': 4096}
                 if body['model'].startswith('nvidia/nemotron-3'):
                     payload['chat_template_kwargs'] = {'enable_thinking': False}
-                elif body['model']=='deepseek-ai/deepseek-v4.1-flash':
-                    payload['chat_template_kwargs'] = {'thinking': False}
-                timeout=60 if body['model']=='nvidia/riva-translate-4b-instruct-v2' else 120 if body['model']=='deepseek-ai/deepseek-v4.1-flash' else 240
+                timeout=60 if body['model']=='nvidia/riva-translate-4b-instruct-v2' else 120 if body['model']=='thinkingmachines/inkling-2-small' else 240
                 return self.json(nvidia_request('https://integrate.api.nvidia.com/v1/chat/completions', json.dumps(payload).encode(), timeout_seconds=timeout))
             if path == '/api/jobs' and body.get('kind') in {'sam', 'captions', 'transcribe'}:
                 media_path(body.get('media_id'))

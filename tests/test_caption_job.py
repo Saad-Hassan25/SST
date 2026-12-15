@@ -242,7 +242,7 @@ class EndToEnd(unittest.TestCase):
         translated = [{'start': 0.2, 'end': 1.4, 'text': 'Hola mundo'}, {'start': 1.5, 'end': 2.8, 'text': 'Segunda línea'}]
         with patch.object(caption_job, 'Relay', return_value=relay), \
                 patch.object(caption_job, 'transcribe', return_value=(cues, False)) as transcribe, \
-                patch.object(caption_job, 'translate_cues', return_value=translated):
+                patch.object(caption_job, 'translate_riva', return_value=translated):
             caption_job.run('12345678-1234-4123-8123-123456789abc', self.work)
         self.assertEqual(transcribe.call_args.args[1], 'en')
         self.assertEqual(relay.frame[:2], b'\xff\xd8')
@@ -267,7 +267,7 @@ class EndToEnd(unittest.TestCase):
         with patch.object(caption_job, 'Relay', return_value=relay), \
                 patch.object(caption_job, 'wait_for_settings', return_value={'settings': chosen}), \
                 patch.object(caption_job, 'transcribe', return_value=([{'start': 0, 'end': 2, 'text': 'Hi'}], False)), \
-                patch.object(caption_job, 'translate_cues') as translate:
+                patch.object(caption_job, 'translate_riva') as translate:
             caption_job.run('12345678-1234-4123-8123-123456789abc', self.work)
         translate.assert_not_called()
         self.assertIn('awaiting_settings', [stage for stage, _ in relay.events])
@@ -300,6 +300,14 @@ class EndToEnd(unittest.TestCase):
         self.assertIn(('progress', 'fetching', True), relay.calls)
         self.assertEqual(built[0][-1], 1.3)
         self.assertEqual(relay.result['video']['name'], 'video-subtitled-en.mp4')
+
+    def test_untranslatable_pair_fails_clearly(self):
+        relay = FakeRelay(self.source, {'language': 'ur', 'translate_to': 'en', 'style': 'classic', 'position': 'bottom'})
+        with patch.object(caption_job, 'Relay', return_value=relay), patch.object(caption_job, 'transcribe') as transcribe:
+            with self.assertRaises(caption_job.JobError) as caught:
+                caption_job.run('12345678-1234-4123-8123-123456789abc', self.work)
+        self.assertEqual(caught.exception.code, 'translation_failed')
+        transcribe.assert_not_called()  # fails before spending time on speech
 
     def test_audio_free_video_is_rejected(self):
         silent = self.work / 'silent.mp4'

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const SRT = createRequire(import.meta.url)('../docs/tools/js/srt.js');
-const RIVA='nvidia/riva-translate-4b-instruct-v2', FAST='nvidia/nemotron-3.5-lightning-30b-a3b', DEEPSEEK='deepseek-ai/deepseek-v4.1-flash';
+const RIVA='nvidia/riva-translate-4b-instruct-v2', FAST='nvidia/nemotron-3.5-lightning-30b-a3b', INKLING='thinkingmachines/inkling-2-small';
 function translator(chat){
   const context={window:{PROMPTER_CONFIG:{models:{translate:RIVA,chatFast:FAST},languages:[['en','English'],['es','Spanish'],['ar','Arabic'],['fr','French'],['ur','Urdu']]}},document:{},NVIDIA:{chat},SRT};
   vm.runInNewContext(readFileSync(new URL('../docs/tools/js/tools.js',import.meta.url),'utf8'),context);
@@ -19,10 +19,10 @@ test('translation falls back on unavailable Riva and keeps subtitle timing and s
   assert.equal(SRT.toSRT(result),'1\n00:00:00,160 --> 00:00:00,960\nSpeaker 1: Hola\n\n2\n00:00:02,000 --> 00:00:03,000\nBienvenido\n');
 });
 
-test('malformed Riva and Nemotron replies use DeepSeek; all failed models publish no partial subtitles',async()=>{
+test('malformed Riva and Nemotron replies use Inkling; all failed models publish no partial subtitles',async()=>{
   const calls=[],cues=[{start:0,end:1,text:'Hello'},{start:2,end:3,text:'World'}];
-  const tools=translator(async(_messages,{model})=>{calls.push(model);return model===DEEPSEEK?'[0] Hola [1] Mundo':'[0] Missing a cue';});
-  const result=await tools.translateCues(cues,'en','es');assert.equal(result[1].text,'Mundo');assert.deepEqual(calls,[RIVA,FAST,DEEPSEEK]);
+  const tools=translator(async(_messages,{model})=>{calls.push(model);return model===INKLING?'[0] Hola [1] Mundo':'[0] Missing a cue';});
+  const result=await tools.translateCues(cues,'en','es');assert.equal(result[1].text,'Mundo');assert.deepEqual(calls,[RIVA,FAST,INKLING]);
   const broken=translator(async()=> '[0] Missing a cue');
   await assert.rejects(()=>broken.translateCues(cues,'en','es'),/did not preserve every subtitle cue/);assert.equal(cues[1].text,'World');
 });
