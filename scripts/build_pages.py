@@ -27,7 +27,7 @@ SRC = ROOT / "site-src"
 
 SITE = "https://prompter.neuralforge.tech"
 SITE_NAME = "Prompter"
-ADSENSE_CLIENT = "ca-pub-7634267603477310"
+ADSENSE_CLIENT = "ca-pub-3542218208073232"
 ORG = {"name": "NeuralForge", "url": "https://neuralforge.tech", "email": "contact@neuralforge.tech"}
 OG_IMAGE = SITE + "/og-image.png"
 CSS_VERSION = "video-links-20261108b"
