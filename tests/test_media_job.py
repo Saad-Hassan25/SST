@@ -117,5 +117,52 @@ class BackgroundMediaTests(unittest.TestCase):
         self.assertEqual(result,[{'start':.16,'end':.96,'text':'Hello everyone.'}])
 
 
+
+class ContextTranslation(unittest.TestCase):
+    cues=[{'start':i,'end':i+1,'text':t} for i,t in enumerate(['واحد','اثنان','ثلاثة'])]
+
+    def reply(self,texts):
+        import json
+        return json.dumps([{'id':i,'text':t} for i,t in enumerate(texts)])
+
+    def test_whole_transcript_is_context_and_strong_model_goes_first(self):
+        calls=[]
+        def chat(model,messages):
+            calls.append((model,messages[0]['content'],messages[1]['content']))
+            return self.reply(['one','two','three'])
+        out=media_job.translate_cues(self.cues,'ar','en',chat,context='واحد\nاثنان\nثلاثة',prefer_llm=True)
+        self.assertEqual([c['text'] for c in out],['one','two','three'])
+        self.assertEqual([c['start'] for c in out],[0,1,2])
+        self.assertEqual(calls[0][0],media_job.CONTEXT_MODELS[0])
+        self.assertIn('Whole transcript',calls[0][1]);self.assertIn('ثلاثة',calls[0][1])
+
+    def test_merged_or_shifted_lines_fall_back_line_by_line(self):
+        import json
+        calls=[]
+        def chat(model,messages):
+            lines=json.loads(messages[1]['content']);calls.append((model,len(lines)))
+            if len(lines)>1:  # merges the first two lines in the batch answer
+                return self.reply(['one two','three'])
+            if model==media_job.CONTEXT_MODELS[0] and lines[0]['text']=='اثنان':
+                return self.reply(['two '*30])  # completes the text from memory: too long
+            return self.reply([{'واحد':'one','اثنان':'two','ثلاثة':'three'}[lines[0]['text']]])
+        riva_calls=[]
+        def riva_chat(model,messages):
+            if model=='nvidia/riva-translate-4b-instruct-v2':
+                riva_calls.append(messages[1]['content']);return '[0] two (riva)'
+            return chat(model,messages)
+        out=media_job.translate_cues(self.cues,'ar','en',riva_chat,context='x',prefer_llm=True)
+        self.assertEqual([c['text'] for c in out],['one','two (riva)','three'])
+        self.assertEqual(len(riva_calls),1)  # only the failing line went to Riva
+        self.assertNotIn((media_job.CONTEXT_MODELS[1],1),calls)  # the fast model was not needed
+
+    def test_classic_path_is_unchanged_without_context(self):
+        calls=[]
+        def chat(model,messages):
+            calls.append(model);return '[0] one [1] two [2] three'
+        media_job.translate_cues(self.cues,'ar','en',chat)
+        self.assertEqual(calls[0],'nvidia/riva-translate-4b-instruct-v2')
+
+
 if __name__=='__main__':
     unittest.main()

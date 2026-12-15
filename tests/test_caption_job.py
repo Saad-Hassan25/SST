@@ -40,6 +40,84 @@ class SplitSegment(unittest.TestCase):
         self.assertEqual(split_segment('Hello', 5, 5), [])
 
 
+def tone(seconds, loud=True):
+    """16 kHz mono PCM: a voiced tone, or quiet noise."""
+    import math, random
+    random.seed(len(str(seconds)))
+    count = int(seconds * 16000)
+    if loud:
+        values = [int(9000 * math.sin(2 * math.pi * 220 * i / 16000)) for i in range(count)]
+    else:
+        values = [random.randint(-60, 60) for _ in range(count)]
+    from array import array
+    return array('h', values).tobytes()
+
+
+class Phrases(unittest.TestCase):
+    def test_phrases_follow_pauses(self):
+        pcm = tone(2) + tone(0.6, False) + tone(3) + tone(0.8, False) + tone(1.5)
+        segments = caption_job.speech_segments(pcm)
+        self.assertEqual(len(segments), 3)
+        for (start, end), (want_start, want_end) in zip(segments, [(0, 2), (2.6, 5.6), (6.4, 7.9)]):
+            self.assertAlmostEqual(start, want_start, delta=0.2)
+            self.assertAlmostEqual(end, want_end, delta=0.2)
+        for before, after in zip(segments, segments[1:]):
+            self.assertLessEqual(before[1], after[0])
+
+    def test_short_silences_inside_words_do_not_split(self):
+        # 0.1 s stops (like the closure of q or t) are not pauses.
+        pcm = b''.join(tone(0.7) + tone(0.1, False) for _ in range(5))
+        self.assertEqual(len(caption_job.speech_segments(pcm)), 1)
+
+    def test_long_speech_is_cut_at_its_longest_pause(self):
+        pcm = tone(4) + tone(0.12, False) + tone(1) + tone(0.25, False) + tone(3)
+        segments = caption_job.speech_segments(pcm)
+        self.assertEqual(len(segments), 2)
+        self.assertAlmostEqual(segments[0][1], 5.25, delta=0.25)
+
+    def test_no_pauses_at_all_falls_back_to_even_windows(self):
+        segments = caption_job.speech_segments(tone(20))
+        self.assertGreaterEqual(len(segments), 2)
+        self.assertTrue(all(end - start <= caption_job.HARD_PHRASE for start, end in segments))
+
+
+class Cleaning(unittest.TestCase):
+    def test_sound_labels_and_wrong_script_are_noise(self):
+        for text in ['[Music]', '(applause)', '♪ ♪', '...', '']:
+            self.assertTrue(caption_job.is_noise(text, 'en'), text)
+        self.assertTrue(caption_job.is_noise('Music', 'ar'))
+        self.assertTrue(caption_job.is_noise('Thank you.', 'ja'))
+        self.assertFalse(caption_job.is_noise('لك الحمد', 'ar'))
+        self.assertFalse(caption_job.is_noise('Music is life', 'en'))
+        self.assertFalse(caption_job.is_noise('Привет', 'ru'))
+
+    def test_long_subtitles_are_fitted_to_two_lines(self):
+        cue = {'start': 10, 'end': 18, 'text': 'So that its fasting, its night prayer, and the Night of Decree prayer are with faith and seeking reward'}
+        limit = caption_job.line_chars(cue['text'], 716, 1152, 'classic', 1.0) * 2
+        fitted = caption_job.fit_cues([cue], 'en', 716, 1152, 'classic', 1.0)
+        self.assertGreater(len(fitted), 1)
+        self.assertTrue(all(len(c['text']) <= limit for c in fitted))
+        self.assertEqual(' '.join(c['text'] for c in fitted), cue['text'])
+        self.assertEqual((fitted[0]['start'], fitted[-1]['end']), (10, 18))
+        self.assertTrue(fitted[0]['text'].endswith(','))  # breaks after punctuation when it can
+
+    def test_fitting_follows_width_and_size(self):
+        cue = {'start': 0, 'end': 10, 'text': 'A sentence that is long enough to need splitting on a narrow vertical video for sure.'}
+        self.assertEqual(len(caption_job.fit_cues([cue], 'en', 1920, 1080, 'classic', 1.0)), 1)
+        self.assertGreater(len(caption_job.fit_cues([cue], 'en', 1080, 1920, 'classic', 1.6)), 1)
+
+    def test_fitting_never_flashes_text(self):
+        cue = {'start': 0, 'end': 1.0, 'text': 'word ' * 40}
+        fitted = caption_job.fit_cues([cue], 'en', 640, 360, 'classic', 1.0)
+        self.assertEqual(len(fitted), 1)  # too short to split: better long than unreadably fast
+
+    def test_unspaced_scripts_split_by_character(self):
+        cue = {'start': 0, 'end': 9, 'text': '这是一个很长的句子，没有空格，所以需要按字符拆分成几条字幕才能读得清楚明白，而且不能太长。'}
+        fitted = caption_job.fit_cues([cue], 'zh', 360, 640, 'classic', 1.0)
+        self.assertGreater(len(fitted), 1)
+        self.assertEqual(''.join(c['text'] for c in fitted), cue['text'])
+
+
 class Rendering(unittest.TestCase):
     def test_render_size_is_even_and_capped(self):
         self.assertEqual(caption_job.render_size(1280, 720), (1280, 720))

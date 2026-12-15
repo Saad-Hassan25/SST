@@ -7,6 +7,7 @@ source video (uploaded to private relay storage, or a public link fetched here)
 Only the private job ID appears in Actions logs: no URL, file name, transcript or
 setting is printed.
 """
+from array import array
 import io
 import json
 import math
@@ -225,12 +226,253 @@ class Relay:
         return self.nvidia('https://integrate.api.nvidia.com/v1/chat/completions', json.dumps(payload).encode(), timeout_seconds=timeout)['choices'][0]['message']['content']
 
 
+# --- speech phrases ------------------------------------------------------------------
+FRAME = 320                 # 20 ms at 16 kHz
+MAX_PHRASE = 6.5            # seconds; longer stretches are cut at their quietest moment (a subtitle
+                            # should not stay up much longer) where the audio has a real dip
+HARD_PHRASE = 15.0          # beyond this, cut at the quietest moment even without a dip
+MIN_GAP = 0.3               # pauses shorter than this do not end a phrase
+MIN_SPEECH = 0.25           # shorter bursts are noise
+PAD = 0.15                  # keep breath and word edges
+
+
+def frame_levels(pcm):
+    """Loudness in dB of each 20 ms frame of 16-bit mono PCM."""
+    samples = array('h')
+    samples.frombytes(pcm[:len(pcm) // 2 * 2])
+    if sys.byteorder == 'big':
+        samples.byteswap()
+    levels = []
+    for i in range(0, len(samples), FRAME):
+        chunk = samples[i:i + FRAME]
+        power = sum(x * x for x in chunk) / max(1, len(chunk))
+        levels.append(10 * math.log10(power + 1))
+    return levels
+
+
+def speech_segments(pcm, rate=16000):
+    """Where the phrases are: (start, end) seconds of speech between natural pauses.
+
+    The threshold adapts to each recording (its own quiet and loud levels), so it works
+    for a quiet interview and for loud recitation alike. Recordings without clear pauses
+    fall back to even 8-second windows.
+    """
+    levels = frame_levels(pcm)
+    step = FRAME / rate
+    total = len(pcm) / 2 / rate
+    if not levels:
+        return []
+    ordered = sorted(levels)
+    floor, peak = ordered[int(len(ordered) * 0.03)], ordered[int(len(ordered) * 0.95)]
+    if peak - floor < 6:
+        return [(t, min(total, t + 8)) for t in range(0, max(1, math.ceil(total)), 8) if t < total]
+    threshold = floor + 0.4 * (peak - floor)
+    loud = [level > threshold for level in levels]
+    # Close short pauses, then drop short bursts.
+    gap = round(MIN_GAP / step)
+    runs, start = [], None
+    for i, value in enumerate(loud + [False]):
+        if value and start is None:
+            start = i
+        elif not value and start is not None:
+            runs.append([start, i]); start = None
+    merged = []
+    for run in runs:
+        if merged and run[0] - merged[-1][1] < gap:
+            merged[-1][1] = run[1]
+        else:
+            merged.append(run)
+    merged = [r for r in merged if (r[1] - r[0]) * step >= MIN_SPEECH]
+
+    # Loudness averaged over 200 ms, so a cut lands in a pause rather than on a consonant.
+    smooth = [sum(levels[max(0, i - 5):i + 5]) / len(levels[max(0, i - 5):i + 5]) for i in range(len(levels))]
+
+    def cut(a, b):
+        if (b - a) * step <= MAX_PHRASE:
+            return [(a, b)]
+        edge = round(1.2 / step)
+        middle = range(a + edge, b - edge)
+        if not len(middle):
+            return [(a, b)]
+        # Cut in the middle of the longest real pause (at least 160 ms of quiet). Short
+        # silences inside words (the closure of k, q, t, p) must not split a word.
+        pauses, run = [], None
+        for i in middle:
+            if not loud[i]:
+                run = [i, i + 1] if run is None else [run[0], i + 1]
+            elif run:
+                pauses.append(run); run = None
+        if run:
+            pauses.append(run)
+        pauses = [r for r in pauses if (r[1] - r[0]) * step >= 0.16]
+        if pauses:
+            longest = max(pauses, key=lambda r: (r[1] - r[0], -min(smooth[r[0]:r[1]])))
+            split = (longest[0] + longest[1]) // 2
+        elif (b - a) * step > HARD_PHRASE:
+            split = min(middle, key=lambda i: smooth[i])
+        else:
+            return [(a, b)]
+        return cut(a, split) + cut(split, b)
+    pieces = [piece for a, b in merged for piece in cut(a, b)]
+    segments = []
+    for index, (a, b) in enumerate(pieces):
+        start = max(0.0, a * step - PAD, segments[-1][1] if segments else 0.0)
+        end = min(total, b * step + PAD)
+        if index + 1 < len(pieces):
+            next_start = pieces[index + 1][0] * step
+            if end > next_start - PAD:   # pauses too short for both paddings: meet halfway
+                end = (b * step + next_start) / 2
+        if end > start:
+            segments.append((round(start, 3), round(end, 3)))
+    return segments
+
+
+# --- cleaning and fitting subtitles -----------------------------------------------------
+SCRIPTS = {  # languages not written in Latin letters, and their letters
+    'ar': '؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿', 'ur': '؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿',
+    'fa': '؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿', 'hi': 'ऀ-ॿ', 'ru': 'Ѐ-ӿ',
+    'uk': 'Ѐ-ӿ', 'bg': 'Ѐ-ӿ', 'el': 'Ͱ-Ͽἀ-῿', 'th': '฀-๿',
+    'zh': '㐀-鿿', 'zh-tw': '㐀-鿿', 'ja': '぀-ヿ㐀-鿿', 'ko': '가-힯ᄀ-ᇿ',
+}
+SOUND_TAG = re.compile(r'^[\s\W]*[\[(♪*][^\])♪*]*[\])♪*][\s\W]*$')
+
+
+def is_noise(text, language):
+    """Speech recognisers sometimes describe sounds instead of words ("[Music]", or a word
+    in another script during music). Those are not subtitles."""
+    text = text.strip()
+    if not text or SOUND_TAG.match(text) or not re.search(r'\w', text):
+        return True
+    letters = SCRIPTS.get(language)
+    return bool(letters) and not re.search(f'[{letters}]', text)
+
+
+WIDE = re.compile('[ᄀ-ᇿ぀-ヿ㐀-鿿가-힯＀-￯]')
+NO_SPACES = {'zh', 'zh-tw', 'ja', 'th'}
+BREAK_AFTER = re.compile(r'[,.;:!?،؛؟、。，！？：；…)\]]$')
+MIN_SECONDS = 0.8           # shortest time a subtitle stays on screen
+
+
+def line_chars(text, width, height, design, scale):
+    """How many characters of this text fit on one subtitle line of the rendered video."""
+    font = min(width, height) * DESIGNS[design][0] * scale
+    usable = width * 0.88
+    wide = len(WIDE.findall(text)) / max(1, len(text)) > 0.3
+    glyph = 1.0 if wide else 0.56 if DESIGNS[design][1] else 0.5
+    return max(8, int(usable / (font * glyph)))
+
+
+def fit_cues(cues, language, width, height, design, scale, lines=2):
+    """Split subtitles that would need more than `lines` lines on this video into
+    consecutive subtitles, at natural breaks, sharing the time by length."""
+    result = []
+    for cue in cues:
+        text = ' '.join(cue['text'].split())
+        limit = line_chars(text, width, height, design, scale) * lines
+        duration = cue['end'] - cue['start']
+        count = max(1, math.ceil(len(text) / limit))
+        count = max(1, min(count, int(duration // MIN_SECONDS)))
+        if count == 1:
+            result.append({**cue, 'text': text}); continue
+        spaced = ' ' in text and language not in NO_SPACES
+        units = text.split(' ') if spaced else list(text)
+        joiner = ' ' if spaced else ''
+        ends, position = [], 0
+        for unit in units:
+            position += len(unit) + (len(joiner) if ends else 0)
+            ends.append(position)
+        most = max(count, int(duration // MIN_SECONDS))
+        while True:
+            pieces = split_units(units, ends, joiner, len(text), count, limit)
+            # A break at punctuation can leave one piece too long: then use one more piece.
+            if count >= most or max(len(piece) for piece in pieces) <= limit:
+                break
+            count += 1
+        total, cursor = sum(len(piece) for piece in pieces), cue['start']
+        for index, piece in enumerate(pieces):
+            finish = cue['end'] if index == len(pieces) - 1 else cursor + duration * len(piece) / total
+            result.append({**cue, 'start': round(cursor, 3), 'end': round(finish, 3), 'text': piece})
+            cursor = finish
+    return result
+
+
+def split_units(units, ends, joiner, length, count, limit):
+    """Break points near equal shares of the text, preferring ones after punctuation."""
+    breaks, last = [], 0
+    for k in range(1, count):
+        ideal = length * k / count
+        candidates = range(last + 1, len(units))
+        if not candidates:
+            break
+        options = [i for i in candidates if abs(ends[i - 1] - ideal) <= limit * 0.35]
+        if not options:
+            options = [min(candidates, key=lambda i: abs(ends[i - 1] - ideal))]
+        best = min(options, key=lambda i: abs(ends[i - 1] - ideal) - (limit * 0.3 if BREAK_AFTER.search(units[i - 1]) else 0))
+        breaks.append(best); last = best
+    pieces = [joiner.join(units[a:b]) for a, b in zip([0] + breaks, breaks + [len(units)])]
+    return [piece for piece in pieces if piece.strip()]
+
+
+class WhisperSession:
+    """One long-running Whisper bridge for many short phrases."""
+    def __init__(self, language, relay):
+        self.relay = relay
+        self.process = subprocess.Popen([sys.executable, str(Path(__file__).with_name('whisper.py')), language, '--stream'],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def recognize(self, pcm):
+        self.relay.reserve()
+        self.process.stdin.write(len(pcm).to_bytes(4, 'big') + pcm)
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        value = json.loads(line or b'{}')
+        if value.get('error') or 'text' not in value:
+            raise JobError('speech_failed')
+        return value
+
+    def close(self):
+        try:
+            self.process.stdin.write((0).to_bytes(4, 'big'))
+            self.process.stdin.close()
+            self.process.wait(timeout=10)
+        except Exception:
+            self.process.kill()
+
+
 # --- transcription -------------------------------------------------------------------
+def transcribe_phrases(pcm, language, relay, report):
+    """Non-English speech: Whisper, one natural phrase at a time, so each subtitle starts
+    and ends with its phrase even though Whisper gives no word timing here."""
+    segments = speech_segments(pcm)
+    cues, approximate = [], False
+    session = WhisperSession(language, relay)
+    try:
+        for index, (start, end) in enumerate(segments):
+            value = session.recognize(pcm[round(start * 16000) * 2:round(end * 16000) * 2])
+            if value.get('words'):
+                for cue in words_to_cues(value['words']):
+                    cues.append({**cue, 'start': cue['start'] + start, 'end': cue['end'] + start})
+            elif value['text'].strip():
+                approximate = True
+                cues.append({'start': start, 'end': end, 'text': ' '.join(value['text'].split())})
+            report(index + 1, len(segments))
+    finally:
+        session.close()
+    return cues, approximate
+
+
 def transcribe(audio_path, language, relay, report):
     """Timed cues for a 16 kHz mono WAV. English uses Parakeet word timing, other
-    languages NVIDIA-hosted Whisper in 8-second blocks (approximate timing)."""
+    languages NVIDIA-hosted Whisper phrase by phrase (phrase-level timing)."""
+    if language != 'en':
+        with wave.open(str(audio_path), 'rb') as stream:
+            pcm = stream.readframes(stream.getnframes())
+        cues, approximate = transcribe_phrases(pcm, language, relay, report)
+        cues = [c for c in cues if not is_noise(c['text'], language) and c['end'] > c['start']]
+        cues.sort(key=lambda c: c['start'])
+        return cues, approximate
     cues, approximate = [], False
-    whisper = language != 'en'
+    whisper = False
     with wave.open(str(audio_path), 'rb') as stream:
         total = stream.getnframes() / 16000
         sections = max(1, math.ceil(total / 60))
@@ -279,7 +521,7 @@ def transcribe(audio_path, language, relay, report):
                 words = [{'text': w['word'], 'start': w['start'] / 1000 + offset, 'end': w['end'] / 1000 + offset} for w in value.get('words', [])]
                 cues.extend(words_to_cues(words))
             report(index + 1, sections)
-    cues = [c for c in cues if c['text'].strip() and c['end'] > c['start']]
+    cues = [c for c in cues if not is_noise(c['text'], language) and c['end'] > c['start']]
     cues.sort(key=lambda c: c['start'])
     return cues, approximate
 
@@ -386,7 +628,7 @@ def run(job_id, work):
     audio = work / 'audio.wav'
     extract_audio(source, audio)
     cues, approximate = transcribe(audio, settings['language'], relay,
-                                   lambda done, total: relay.progress('transcribing', 0.1 + 0.45 * done / total, f'Transcribed {done} of {total} minutes of audio.'))
+                                   lambda done, total: relay.progress('transcribing', 0.1 + 0.45 * done / total, f'Transcribed {done} of {total} parts of the audio.'))
     if not cues:
         raise JobError('no_speech')
 
@@ -395,15 +637,21 @@ def run(job_id, work):
         relay.progress('translating', 0.56, 'Translating your subtitles…')
         try:
             translated = translate_cues(cues, settings['language'], settings['translate_to'], relay.chat,
-                                        lambda done, total: relay.progress('translating', 0.56 + 0.14 * done / total, f'Translated {done} of {total} subtitles.'))
+                                        lambda done, total: relay.progress('translating', 0.56 + 0.14 * done / total, f'Translated {done} of {total} subtitles.'),
+                                        context='\n'.join(c['text'] for c in cues), prefer_llm=True)
         except ValueError:
             raise JobError('translation_failed') from None
 
     if fonts:
         fonts.wait(timeout=600)
     size = render_size(width, height)
+    scale = float(settings.get('size') or 1)
+    # At most two lines on screen at a time, for this video's width and text size.
+    cues = fit_cues(cues, settings['language'], *size, settings['style'], scale)
+    if translated:
+        translated = fit_cues(translated, settings['translate_to'], *size, settings['style'], scale)
     ass = work / 'captions.ass'
-    ass.write_text(build_ass(translated or cues, *size, settings['style'], settings['position'], float(settings.get('size') or 1)), encoding='utf-8')
+    ass.write_text(build_ass(translated or cues, *size, settings['style'], settings['position'], scale), encoding='utf-8')
     relay.progress('rendering', 0.7, 'Adding subtitles to your video…')
     output = work / 'subtitled.mp4'
     render(source, ass, size, output, duration,
